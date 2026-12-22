@@ -1,0 +1,9 @@
+<resources>
+    <style name="FairyTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowSplashScreenBackground">#151322</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/halo</item>
+        <item name="android:windowBackground">@drawable/night</item>
+        <item name="android:statusBarColor">#151322</item>
+        <item name="android:navigationBarColor">#151322</item>
+    </style>
+</resources>

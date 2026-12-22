@@ -1,0 +1,68 @@
+# Fairy Expand
+
+**Tres tiras de 200 LED. Un recorrido de 600 luces.** Una app Android independiente para montar un árbol con controladores Hello Fairy de dos generaciones, pintar cada LED y diseñar efectos que atraviesan las uniones.
+
+[**Descargar el APK firmado**](https://github.com/SuperHector00/FairyExpand/releases/latest/download/FairyExpand-0.13.0-public.apk) · [Versiones](https://github.com/SuperHector00/FairyExpand/releases) · [Reportar un problema](https://github.com/SuperHector00/FairyExpand/issues)
+
+![Ejemplos de las paletas y recorridos de Fairy Expand](docs/modos.svg)
+
+## Por qué nació
+
+En nuestro montaje, la app original detectaba las tres tiras en **Sincronizar**, pero solo dos aparecían en **Expandir**. Repetir un arcoíris en cada tramo cortaba el recorrido. Fairy Expand calcula los efectos por píxel en una sola secuencia, distribuye las posiciones entre tres controladores y permite invertir cada tramo por separado. No hace falta modificar el firmware.
+
+<p align="center">
+  <img src="docs/pino.png" alt="Editor del pino 3D con pintura por LED" width="36%">
+  &nbsp;&nbsp;
+  <img src="docs/color.png" alt="Selector radial ampliado y ajustes de blanco" width="36%">
+</p>
+
+*Capturas reales de las versiones de desarrollo en Android. El gráfico superior ilustra los efectos.*
+
+## Qué puedes hacer
+
+| Familia | Prueba |
+| --- | --- |
+| Arcoíris | Giro de seda, Espejo, Ida y vuelta, Tres vueltas |
+| Movimiento | Un punto, cinco en fila, cinco repartidos, cometas y rebote |
+| Destellos | Noche azul, Azul entre estrellas, Nieve lenta y Diamantes |
+| Blancos | Porcelana, Nieve y Luz de luna con intensidad variable |
+| Paisajes | Océano lunar, Cerezo, Bosque de menta y Solsticio |
+| Dibujo | Gira el pino, ajusta la espiral, pinta a mano o usa la matriz |
+| Música | Cuatro modos del controlador con tres sensibilidades |
+
+Además de los efectos propios, la app contempla 80 identificadores de escenas del controlador. Algunas variantes se reinterpretan en el teléfono para evitar discrepancias entre modelos. Puedes cambiar la velocidad, los colores o la densidad según el efecto y guardar copias.
+
+## Instalar y montar
+
+Esta edición está pensada para **Android 12 o superior** y un conjunto de **dos M2 y una 1RSL8 de 200 LED cada una**. No se ha validado con otros conjuntos.
+
+1. Instala el APK de Releases y concede acceso a dispositivos cercanos. Cierra otras apps que mantengan conexiones con las tiras.
+2. Abre **Luces → Configurar direcciones Bluetooth**. Introduce las tres direcciones BLE de tus propios controladores, separadas por dos puntos. Puedes consultarlas con un explorador BLE de Android, encendiendo una tira a la vez. Asigna las M2 a Cometa y Estrella y la diferente a Rodolfo. Las direcciones se guardan localmente.
+3. Pulsa **Guardar y buscar**. Usa **Identificar por color** para localizar cada tramo. Ponlos en orden con las flechas y cambia los nombres si quieres.
+4. Selecciona el extremo por el que debe entrar el efecto. Si dos USB quedan juntos, elige **Punta → USB** y después **USB → Punta**. Alimenta cada tira por separado.
+5. Usa **Probar uniones** y sigue el punto blanco. Para un efecto continuo, empieza con **Arcoíris → Giro de seda**.
+
+Los efectos calculados en el teléfono requieren mantener la app abierta. Los efectos internos del controlador pueden ignorar la inversión y reaccionar de forma distinta al sonido. Dibujar puede sustituir el último dibujo DIY del controlador. Algunas escenas parpadean.
+
+## Resultados y límites
+
+- En el montaje de desarrollo observamos con cámara el paso de la luz entre los tres tramos. Con las tiras enrolladas no fue posible verificar visualmente cada LED de las uniones.
+- **Similitud de color estimada por el creador del montaje: alrededor del 98 %** en los tonos que mejor coincidían. Es una apreciación visual subjetiva. No se midió con colorímetro y no se garantiza para todas las escenas, brillos o tiras.
+- Los tres controladores devolvieron los 80 identificadores esperados en el barrido de desarrollo. Eso confirma la lectura del modo. No garantiza que los 240 resultados visuales sean idénticos.
+- Se probaron por software los seis órdenes y las ocho combinaciones de dirección posibles, además de 1.104 vistas del pino. La configuración manual de direcciones es nueva en esta edición pública y aún requiere validación física independiente.
+
+## Compilar
+
+Usa JDK 17, Gradle 8.11.1 y Android SDK 36 con Build Tools 36.0.0. Configura ANDROID_HOME o abre el proyecto con Android Studio.
+
+```sh
+gradle :app:assembleDebug :app:lintDebug
+```
+
+El APK de desarrollo queda en `app/build/outputs/apk/debug/`. Los programas de comprobación están en [tests](tests). El APK público usa el identificador `io.github.superhector00.fairyexpand` y puede coexistir con la edición personal.
+
+## Créditos
+
+Proyecto de [SuperHector00](https://github.com/SuperHector00). Gracias a **Hysiry**, desarrollador de [Hello Fairy en Google Play](https://play.google.com/store/apps/details?id=com.hsr.hellofairy1), por la aplicación original que motivó este proyecto de interoperabilidad. Fairy Expand es independiente y no está afiliado ni respaldado por Hysiry. No incluye el APK original ni firmware.
+
+Iconos de [Lucide](https://lucide.dev/) · [Aviso de licencia](app/src/main/assets/LUCIDE-LICENSE.txt). Interfaz con Jetpack Compose y Material 3.
