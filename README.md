@@ -2,9 +2,40 @@
 
 **Tres tiras de 200 LED. Un recorrido de 600 luces.** Una app Android independiente para montar un árbol con controladores Hello Fairy de dos generaciones, pintar cada LED y diseñar efectos que atraviesan las uniones.
 
-[**Descargar el APK firmado**](https://github.com/SuperHector00/FairyExpand/releases/latest/download/FairyExpand-0.13.0-public.apk) · [Versiones](https://github.com/SuperHector00/FairyExpand/releases) · [Reportar un problema](https://github.com/SuperHector00/FairyExpand/issues)
+[**Descargar el APK firmado**](https://github.com/SuperHector00/FairyExpand/releases/latest/download/FairyExpand-0.15.0-public.apk) · [Versiones](https://github.com/SuperHector00/FairyExpand/releases) · [Reportar un problema](https://github.com/SuperHector00/FairyExpand/issues)
 
 ![Ejemplos de las paletas y recorridos de Fairy Expand](docs/modos.svg)
+
+## Qué probar primero
+
+<p align="center">
+  <img src="docs/lluvia.png" alt="Lluvia con cinco gotas ascendentes" width="36%">
+  <img src="docs/seda.png" alt="Arcoíris de seda con fondo continuo" width="36%">
+</p>
+
+| Tarjeta | Variantes | Para empezar |
+| --- | ---: | --- |
+| Seda viva | 17 | **Corazón en movimiento** anima el tercio central sobre un fondo fijo. **Trenza de colores** mueve franjas vecinas en sentidos opuestos. |
+| Lluvia | 10 | **Gotas al cielo** sube desde la base. **Llovizna azul** desciende. Puedes cambiar la cantidad de gotas y los tonos. |
+| Espirales de color | 16 | **Bruma de luna** suaviza el giro en los extremos y reduce la densidad de LED encendidos en los bordes de la estela. |
+| Espiral clásica | 5 | **Turbo** avanza hasta cinco LED por paso. |
+
+La lluvia sigue el cable en el sentido del montaje configurado. El resultado depende de cómo esté enrollado en el árbol. Las variantes de seda mantienen el fondo iluminado después de la carga inicial, excepto en los tramos omitidos.
+
+## Espirales de color
+
+<p align="center">
+  <img src="docs/espirales.png" alt="Selección de espirales listas para reproducir" width="31%">
+  <img src="docs/editar.png" alt="Origen, recorrido y ritmo en el editor" width="31%">
+  <img src="docs/mezcla.png" alt="Ajuste del espacio de cada tono en el degradado" width="31%">
+</p>
+
+En Espirales de color, pulsa ▶ para empezar o abre la tarjeta y elige entre 16 variantes. En **Editar** puedes combinar dos orígenes, seis recorridos y cuatro ritmos. Prueba *Arcoíris de seda* para mantener todo el árbol iluminado, *Cometa polar* para una estela corta o *Fuego acelerado* para llenar el árbol cada vez más deprisa. Guarda una copia con tu nombre favorito.
+
+- **Crear espiral con estos colores** toma hasta ocho tonos de una escena con paleta disponible. La espiral genera su propia animación. En el editor, selecciona un tono y ajusta la proporción que ocupa.
+- **Música** cambia al motor de sonido de cada controlador. **Volver a…** reinicia el efecto anterior durante la misma sesión. No se solicita acceso al micrófono del teléfono.
+- **Luces → Tramos verticales** omite los LED que suben por el tronco al inicio de las tiras 2 y 3. Ajusta por separado los dos tramos y comprueba las uniones con la guía. Estos recortes se aplican al dibujo y a los efectos por LED.
+- Mantén la app en primer plano para las animaciones por LED. La velocidad real depende del enlace Bluetooth y de cuántos LED cambien en cada paso.
 
 ## Por qué nació
 

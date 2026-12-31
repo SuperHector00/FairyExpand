@@ -198,7 +198,7 @@ class MainActivity : ComponentActivity() {
                             configuring=true
                             statusText="Flujo por tramos · $limit % · mantén abierta la app"
                             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                            if(mode in 5..19 || mode in 30..38){
+                            if(mode in 5..19 || mode in 29..38 || mode in 42..90 || mode in 95..99){
                                 effect=mode
                                 circuit=true
                                 live=LivePaint(this,lights.toList(),limit){msg->endPaint();statusText=msg}
@@ -654,10 +654,14 @@ private fun FairyScreen(
     val accentHue=LocalAccentHue.current
     val feedback=LocalHapticFeedback.current
     val prefs=androidx.compose.ui.platform.LocalContext.current.getSharedPreferences("studio",0)
+    var gap2 by remember{mutableIntStateOf(prefs.getInt("gap2",0))}
+    var gap3 by remember{mutableIntStateOf(prefs.getInt("gap3",0))}
+
     var target by remember { mutableStateOf(prefs.getString("active","Todas")?:"Todas") }
     LaunchedEffect(target){prefs.edit().putString("active",target).apply()}
     var scene by remember { mutableIntStateOf(prefs.getInt("scene",1).coerceIn(1,80)) }
     var level by remember { mutableIntStateOf(prefs.getInt("level",1)) }
+    fun guide(mode:Int){target="Todas";toggle(mode,level,35,0)}
     var trim by remember { mutableIntStateOf(prefs.getInt("trim",0)) }
     var saturation by remember { mutableIntStateOf(prefs.getInt("lastSat",35)) }
     var hue by remember { mutableIntStateOf(prefs.getInt("lastHue",36)) }
@@ -729,18 +733,22 @@ private fun FairyScreen(
     var chosen by remember{mutableStateOf(emptyMap<String,Look>())}
     var isCopy by remember{mutableStateOf(false)}
     var heading by remember {mutableStateOf("")}
+    var beforeMusic by remember{mutableStateOf<Look?>(null)}
     var runningLook by remember {mutableStateOf<Look?>(null)}
     var deferredLook by remember {mutableStateOf<Look?>(null)}
     fun original(id:Int)=Look(sceneNames[id],100+id,45,prefs.getString("colors$id",null)?.split(",")?.mapNotNull{it.toIntOrNull()}?:styledPalette(id))
     fun launchLook(l:Look){
         accentHue.intValue=when{l.mode in 91..94->308;l.colors.distinct().size>=7->267;else->l.colors.firstOrNull{it in 0..179}?.times(2)?:250}
         deferredLook=null
-        if(l.mode<91){
+        if(l.mode<91 || l.mode in 95..99){
             pending=null
             if(!playing && !ready){deferredLook=l;return}
         }
         if(l.mode in 39..41)accentHue.intValue=214
         if(l.mode !in 91..94)speed=l.rate
+        if(l.mode in 91..94){
+            if((runningLook?.mode?:0) !in 91..94)beforeMusic=runningLook
+        }else beforeMusic=null
         runningLook=l
         music=-1
         if(l.mode in 91..94){
@@ -756,7 +764,7 @@ private fun FairyScreen(
             send(target,intArrayOf(501,id,level,l.rate,if(expand && grouped)1 else 0,700)+l.colors.toIntArray())
         }else{
             target="Todas"
-            prefs.edit().putInt("points",l.points).putBoolean("varied",l.multi).putString("runBands",l.colors.joinToString(",")).apply()
+            prefs.edit().putInt("points",l.points).putBoolean("varied",l.multi).putString("runBands",l.colors.joinToString(",")+"|"+l.weights.joinToString(",")).apply()
             toggle(l.mode,level,l.rate,(l.colors.firstOrNull()?:90)*2)
         }
     }
@@ -765,14 +773,19 @@ private fun FairyScreen(
     }
     fun openLooks(title:String,choices:List<Look>,copy:Boolean=false){isCopy=copy;heading=title;panel=choices
         val pick=choices.first()
-        if((pick.mode>=91 && available || pick.mode<91 && (lights.size==3 || scanning)) && !(playing && runningLook==pick))launchLook(pick)}
+        if(((pick.mode in 91..94 || pick.mode>=100) && available || (pick.mode<91 || pick.mode in 95..99) && (lights.size==3 || scanning)) && !(playing && runningLook==pick))launchLook(pick)}
     if(panel.isNotEmpty())LookSheet(heading,panel,sheetClock,sheetList,layout,level,grouped,available,lights.size==3,favorites,
         {id->favorites=if(id in favorites)favorites-id else favorites+id;prefs.edit().putString("fav",favorites.joinToString(",")).apply()},
         {chosen=chosen+(heading to it);launchLook(it)},
         {level=it},
         if(isCopy)({val gone=panel.first();saved=saved-gone;prefs.edit().putStringSet("myLooks",saved.map{it.encode()}.toSet()).apply();panel=emptyList()})else null,
         {copy->saved=(saved+copy).distinct().sortedBy{it.title};prefs.edit().putStringSet("myLooks",saved.map{it.encode()}.toSet()).apply();section=1;panel=emptyList()},
-        {panel=emptyList()})
+        {current->
+            val sound=chosen["Música"]?:Look("Ritmo",92,60,emptyList())
+            panel=emptyList()
+            runningLook=current
+            launchLook(sound)
+        },{panel=emptyList()})
     var names by remember{mutableStateOf(prefs.all.filterKeys{it.startsWith("name.")}.mapValues{it.value.toString()})}
     fun name(key:String)=names["name.$key"]?:when(key){"Todas"->"Mis luces";"RSL8"->"Rodolfo";"M2-A"->"Cometa";"M2-B"->"Estrella";else->"Luz "+key}
     var groups by remember{mutableStateOf(prefs.getStringSet("groups",emptySet()).orEmpty().toSet())}
@@ -856,8 +869,13 @@ private fun FairyScreen(
             }
         }
     }
+        if(page==0 && music>=0)beforeMusic?.let{previous->
+            FilledTonalButton({launchLook(previous)},Modifier.fillMaxWidth().padding(horizontal=16.dp),enabled=available && ready && pending==null){
+                Text("Volver a "+previous.title,maxLines=1,overflow=TextOverflow.Ellipsis)
+            }
+        }
     if(page==2){
-        Drawing(hue,level,lights.size==3,send,canvas,route,::name,{level=it}){hue=it;accentHue.intValue=it}
+        Drawing(hue,level,lights.size==3,send,canvas,route,::name,{level=it},gap2,gap3,activeMode==42,{guide(it)}){hue=it;accentHue.intValue=it}
     }else LazyColumn(Modifier.weight(1f).fillMaxWidth(),state=list,contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
 
 
@@ -874,7 +892,56 @@ private fun FairyScreen(
             val sky=listOf(90,105,120,135,150,135,105,75)
             val fire=listOf(0,8,15,22,30,22,15,8)
             fun stars(name:String,base:Int,hot:Int,fade:Int,n:Int,rate:Int,dark:Boolean=false)=Look(name,if(dark)38 else 37,rate,listOf(base,hot,fade,base,base,base,base,base),points=n)
+            val ice=listOf(255,105,120,255,110,120,255,100)
+            val pearl=List(8){255}
             val choices=listOf(
+                "Lluvia" to listOf(
+                    Look("Gotas al cielo",95,83,ice,points=5),
+                    Look("Llovizna azul",96,72,ice,points=7),
+                    Look("Nieve al revés",95,64,pearl,points=6),
+                    Look("Hilos de plata",97,80,pearl,points=4),
+                    Look("Cruce de estrellas",98,90,ice,points=8),
+                    Look("Lluvia de confeti",96,96,bands,points=8),
+                    Look("Ríos de neón",97,88,bands,points=6),
+                    Look("Luciérnagas",98,62,fire,points=5),
+                    Look("Chispas de cobre",95,98,fire,points=7),
+                    Look("Una gota",96,81,ice,points=1)),
+                "Seda viva" to listOf(
+                    Look("Arcoíris de seda",29,90,bands),
+                    Look("Regreso de seda",99,90,bands),
+                    Look("Doble arcoíris",29,97,listOf(0,35,85,135,0,35,85,135)),
+                    Look("Marea polar",99,72,ice),
+                    Look("Aurora líquida",29,88,sky),
+                    Look("Noche violeta",99,80,listOf(115,125,145,160,145,130,120,110)),
+                    Look("Lava lenta",29,35,fire),
+                    Look("Corazón en movimiento",29,87,bands,points=2),
+                    Look("Extremos vivos",99,80,sky,points=3),
+                    Look("Trenza de colores",29,93,bands,points=4),
+                    Look("Ventana de luz",29,94,bands,points=5),
+                    Look("Oleaje de hielo",99,84,ice,points=6),
+                    Look("Dos corrientes",29,98,bands,points=7),
+                    Look("Cruce de cometas",29,90,bands,points=8),
+                    Look("Órbita de cobre",99,87,fire,points=5),
+                    Look("Trenza polar",99,80,ice,points=4),
+                    Look("Jardín de jade",29,82,listOf(45,60,75,90,100,80,67,55))),
+                "Espirales de color" to listOf(
+                    Look("Arcoíris de seda",29,90,bands),
+                    Look("Bruma de luna",52,72,listOf(120,108,95,255,100,110,125,140)),
+                    Look("Seda de coral",52,83,listOf(170,0,8,18,30,18,8,0)),
+                    Look("Boreal",51,65,listOf(75,85,90,105,115,130,140,150)),
+                    Look("Aurora ascendente",43,90,sky),
+                    Look("Lluvia de seda",44,92,bands),
+                    Look("Fuego acelerado",55,98,fire),
+                    Look("Marea de regreso",45,85,sky),
+                    Look("Pétalos al centro",47,86,listOf(140,150,160,170,0,170,160,140)),
+                    Look("Supernova",61,96,bands),
+                    Look("Cometa polar",51,95,listOf(120,110,105,255,105,110,115,120)),
+                    Look("Cascada de neón",54,96,bands),
+                    Look("Latido carmesí",79,94,fire),
+                    Look("Tres pulsos",89,100,sky),
+                    Look("Atardecer lento",70,88,fire),
+                    Look("Despegue",63,100,bands)),
+                "Espiral clásica" to listOf(Look("Llenar y vaciar",8,75,listOf(90)),Look("Paseo",8,12,listOf(20)),Look("Amanecer",8,52,listOf(15)),Look("Rápida",8,86,listOf(150)),Look("Turbo",8,100,listOf(120))),
                 "Arcoíris" to listOf(Look("Giro de seda",19,64,bands),Look("Seda lenta",19,12,bands),Look("Seda veloz",19,98,bands),Look("Seda inversa",30,76,bands),Look("Ida y vuelta",31,82,bands),Look("Espejo",32,68,bands),Look("Tres vueltas",33,77,bands),original(19),original(1),Look("Doble hélice",19,70,listOf(0,45,90,135,0,45,90,135)),Look("Vuelta polar",19,56,listOf(90,105,120,135,150,120,105,90)),Look("Cielo de fuego",19,68,listOf(0,15,30,15,0,165,150,165)),Look("Ciclo cromático",25,45,listOf(0)),Look("Degradado lento",14,25,bands),Look("Degradado rápido",15,72,bands),Look("Sentido inverso",16,55,bands),Look("Regreso suave",17,30,bands),Look("Aurora",14,20,sky),Look("Atardecer",15,65,fire),Look("Neón",17,82,listOf(150,120,90,60,90,120,150,135))),
                 "Destellos" to listOf(stars("Noche azul",120,255,99,5,62),stars("Azul profundo",115,93,105,8,84),stars("Azul entre estrellas",120,110,130,6,72,true),stars("Nieve lenta",112,255,102,2,18),stars("Diamantes",122,255,94,8,96),stars("Cielo violeta",132,155,118,7,65),stars("Esmeraldas",64,89,76,6,55),stars("Oro y cobre",9,29,19,5,46),stars("Luciérnagas doradas",14,25,10,3,35,true),stars("Rosa eléctrico",151,255,166,6,79),stars("Confeti polar",115,150,86,8,70)),
                 "Pulso y parpadeo" to listOf(Look("Respirar",1,45,listOf(150)),Look("Parpadeo",20,70,listOf(0)),Look("Doble latido",21,63,listOf(0)),Look("Destello suave",22,60,listOf(30)),Look("Vela cálida",23,75,listOf(18)),Look("Marea",24,34,listOf(120)),Look("Vaivén de color",26,55,listOf(120)),Look("Respirar en arcoíris",27,65,listOf(0)),Look("Seis escalones",28,44,listOf(15))),
@@ -901,7 +968,7 @@ private fun FairyScreen(
                 if(saved.isEmpty() && favorites.isEmpty())item{Text("Personaliza una variante o marca una escena con ♥.")}
                 items(saved.size,key={ "saved:"+saved[it].encode() }){i->
                     val look=saved[i]
-                    LookCard(look.title,1,look,clock,i,if(look.mode>=91)available else lights.size==3,{launchLook(look)}){openLooks(look.title,listOf(look),true)}
+                    LookCard(look.title,1,look,clock,i,if(look.mode in 91..94 || look.mode>=100)available else lights.size==3,{launchLook(look)}){openLooks(look.title,listOf(look),true)}
                 }
             }
             item{
@@ -1003,7 +1070,7 @@ private fun FairyScreen(
             val options=listOf("Energía","Ritmo","Ondas","Espectro").flatMapIndexed{i,n->listOf(Look(n,91+i,60,emptyList()),Look("$n · suave",91+i,28,emptyList()),Look("$n · sensible",91+i,90,emptyList()))}
             val pick=chosen["Música"]?:options[music.coerceIn(0,3)*3]
             LookCard("Música",options.size,pick,clock,3,available,{launchLook(pick)}){openLooks("Música",listOf(pick)+options.filterNot{it.title==pick.title})}
-            Text("Las tiras reaccionan al sonido a su alrededor.",style=MaterialTheme.typography.bodyMedium)
+            Text("Cada tira escucha con su propio micrófono. Música sustituye la escena activa.",style=MaterialTheme.typography.bodyMedium)
         }
 
         if(page==3){
@@ -1101,6 +1168,29 @@ private fun FairyScreen(
                         }
                     }
                 }
+            }
+            item{
+                Text("Tramos verticales",style=MaterialTheme.typography.titleLarge)
+                Text("Omite LED al inicio de cada tramo en el sentido elegido. Quedan ${600-gap2-gap3} en la espiral.",style=MaterialTheme.typography.bodySmall)
+                for(j in 2..3){
+                    val count=if(j==2)gap2 else gap3
+                    fun change(n:Int){
+                        if(n==count)return
+                        if(j==2)gap2=n else gap3=n
+                        prefs.edit().putInt("gap$j",n).apply()
+                        if(activeMode==42 || activeMode==9)guide(activeMode)
+                    }
+                    Row(verticalAlignment=Alignment.CenterVertically){
+                        Text(name(route[j-1])+" · $count LED",Modifier.weight(1f))
+                        TextButton({change(count-1)},enabled=count>0){Text("−1")}
+                        TextButton({change(count+1)},enabled=count<60){Text("+1")}
+                    }
+                    androidx.compose.foundation.lazy.LazyRow(horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                        items(10){i->FilterChip(count==5*i,{change(5*i)},{Text((5*i).toString())})}
+                    }
+                }
+                Text("La guía marca los inicios en rojo, verde y azul, y los finales en blanco. Ajusta hasta que cada inicio vuelva a la espiral. Ámbar marca cada vuelta. Los cambios se aplican al reiniciar un efecto por LED.",style=MaterialTheme.typography.bodySmall)
+                FilledTonalButton({guide(if(activeMode==42)-1 else 42)},Modifier.fillMaxWidth(),enabled=lights.size==3 && (ready || playing)){Text(if(activeMode==42)"Detener guía" else "Iluminar guía")}
             }
             item{
                 val testing=activeMode==9
@@ -1236,7 +1326,7 @@ private fun Wheel(hue:Int,saturation:Int=100,wide:Boolean=false,select:(Int)->Un
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Drawing(hue:Int,level:Int,ready:Boolean,send:(String,IntArray)->Unit,canvas:MutableState<IntArray>,route:List<String>,name:(String)->String,brightness:(Int)->Unit,select:(Int)->Unit){
+private fun Drawing(hue:Int,level:Int,ready:Boolean,send:(String,IntArray)->Unit,canvas:MutableState<IntArray>,route:List<String>,name:(String)->String,brightness:(Int)->Unit,gap2:Int,gap3:Int,guiding:Boolean,guide:(Int)->Unit,select:(Int)->Unit){
     val prefs=androidx.compose.ui.platform.LocalContext.current.getSharedPreferences("studio",0)
     var pixels by canvas
     var grid by androidx.compose.runtime.saveable.rememberSaveable{mutableStateOf(false)}
@@ -1268,7 +1358,9 @@ private fun Drawing(hue:Int,level:Int,ready:Boolean,send:(String,IntArray)->Unit
     fun replace(a:IntArray){val old=pixels;pixels=a;commit(old)}
     fun color(c:Int)=when(c){254->Color(0xff425062);255->Color.White;else->Color.hsv(c*2f,1f,1f)}
     fun pick(c:Int){special=if(c>=180)c else -1;if(c<180)select(2*c);rotate=false;feedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)}
-    val points=remember(grid,angle,base,left,turns){if(grid)gridBulbs() else projectTree(angle,base,turns,left)}
+    val path=remember(gap2,gap3){Path600(gap2,gap3)}
+    val display=if(guiding)remember(path,base,turns,left){guideFrame(path,base,turns,left)} else pixels
+    val points=remember(grid,angle,base,left,turns,path){if(grid)gridBulbs().filter{it.id in path.ids} else projectMounted(angle,base,turns,left,path)}
     val projected by rememberUpdatedState(points)
     val swatches=remember{listOf(0,15,30,60,76,90,105,120,137,150,165,255)+List(36){it*5}.filterNot{it in listOf(0,15,30,60,90,105,120,150,165)}}
     Column(Modifier.fillMaxSize().padding(horizontal=12.dp,vertical=4.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){
@@ -1280,7 +1372,7 @@ private fun Drawing(hue:Int,level:Int,ready:Boolean,send:(String,IntArray)->Unit
             IconButton({tools=true}){Icon(Icons.Rounded.Tune,"Montaje y brillo")}
         }
         Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Brush.verticalGradient(listOf(Color(0xff19263b),Color(0xff090e1a))))){
-            Canvas(Modifier.fillMaxSize().pointerInput(grid,rotate,pen,base,left,turns){
+            Canvas(Modifier.fillMaxSize().pointerInput(grid,rotate,pen,base,left,turns,guiding,path){
                 awaitEachGesture{
                     val down=awaitFirstDown()
                     down.consume()
@@ -1288,6 +1380,7 @@ private fun Drawing(hue:Int,level:Int,ready:Boolean,send:(String,IntArray)->Unit
                     val w=minOf(size.width.toFloat(),size.height*(if(grid).72f else .88f))
                     val dx=(size.width-w)/2f
                     fun paint(at:Offset){
+                        if(guiding)return
                         var hit=-1
                         var best=maxOf(10.dp.toPx(),w/34f)
                         for(q in projected){
@@ -1314,21 +1407,21 @@ private fun Drawing(hue:Int,level:Int,ready:Boolean,send:(String,IntArray)->Unit
                 if(!grid){
                     val byId=arrayOfNulls<Bulb>(600)
                     points.forEach{byId[it.id]=it}
-                    for(i in 1..599){
-                        val a=byId[i-1]!!;val b=byId[i]!!
+                    for(i in 1 until path.ids.size){
+                        val a=byId[path.ids[i-1]]!!;val b=byId[path.ids[i]]!!
                         drawLine(Color(0xff7395ad).copy(if(b.z<0).07f else .28f),at(a),at(b),1.dp.toPx())
                     }
                 }
                 for(q in points){
                     val p=at(q)
                     val r=if(grid)minOf(w/56,size.height/84) else w*(.006f+.0043f*q.z)
-                    val c=color(pixels[q.id])
-                    if(q.z>=0 && pixels[q.id]!=254)drawCircle(c.copy(.2f),r*2.1f,p)
-                    drawCircle(if(pixels[q.id]==254)Color(0xff8090a8).copy(if(q.z<0).13f else .52f+.36f*q.z) else c.copy(if(q.z<0).2f else 1f),r,p)
+                    val c=color(display[q.id])
+                    if(q.z>=0 && display[q.id]!=254)drawCircle(c.copy(.2f),r*2.1f,p)
+                    drawCircle(if(display[q.id]==254)Color(0xff8090a8).copy(if(q.z<0).13f else .52f+.36f*q.z) else c.copy(if(q.z<0).2f else 1f),r,p)
                     if(cursor==q.id && q.z>=0)drawCircle(Color.White,r+3.dp.toPx(),p,style=Stroke(1.4.dp.toPx()))
                 }
             }
-            if(!ready)Text("Sin conexión · edición local",Modifier.align(Alignment.TopCenter).padding(8.dp),color=Color.White,style=MaterialTheme.typography.labelSmall)
+            if(guiding)FilledTonalButton({guide(-1)},Modifier.align(Alignment.TopCenter)){Text("Detener guía")} else if(!ready)Text("Sin conexión · edición local",Modifier.align(Alignment.TopCenter).padding(8.dp),color=Color.White,style=MaterialTheme.typography.labelSmall)
         }
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
             if(!grid)FilterChip(rotate,{rotate=!rotate},{Text(if(rotate)"Girando" else "Girar")},leadingIcon={Icon(Icons.Rounded.RotateRight,null,Modifier.size(18.dp))})
@@ -1365,13 +1458,15 @@ private fun Drawing(hue:Int,level:Int,ready:Boolean,send:(String,IntArray)->Unit
         LazyColumn(contentPadding=PaddingValues(20.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
             item{
                 Text("Montaje del pino",style=MaterialTheme.typography.titleLarge)
+                Text("Ajusta las vueltas hasta que los puntos ámbar formen una línea vertical en el árbol. Es una aproximación.",style=MaterialTheme.typography.bodySmall)
+                FilledTonalButton({grid=false;rotate=true;guide(if(guiding)-1 else 42);tools=false},enabled=ready){Text(if(guiding)"Detener guía" else "Alinear con el árbol")}
                 Text("Primer LED",style=MaterialTheme.typography.labelLarge)
                 Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                    listOf(true,false).forEach{v->FilterChip(base==v,{base=v;prefs.edit().putBoolean("baseFirst",v).apply()},{Text(if(v)"En la base" else "En la punta")})}
+                    listOf(true,false).forEach{v->FilterChip(base==v,{base=v;prefs.edit().putBoolean("baseFirst",v).apply();if(guiding)guide(42)},{Text(if(v)"En la base" else "En la punta")})}
                 }
                 Text("Vueltas · "+turns)
-                ControlSlider(turns.toFloat(),{turns=it.roundToInt()},6f..28f,onValueChangeFinished={prefs.edit().putInt("wraps",turns).apply()})
-                Row(verticalAlignment=Alignment.CenterVertically){Text("Cambiar sentido del espiral",Modifier.weight(1f));Switch(left,{left=it;prefs.edit().putBoolean("leftHand",it).apply()})}
+                ControlSlider(turns.toFloat(),{turns=it.roundToInt()},6f..28f,onValueChangeFinished={prefs.edit().putInt("wraps",turns).apply();if(guiding)guide(42)})
+                Row(verticalAlignment=Alignment.CenterVertically){Text("Cambiar sentido del espiral",Modifier.weight(1f));Switch(left,{left=it;prefs.edit().putBoolean("leftHand",it).apply();if(guiding)guide(42)})}
                 Text("Brillo · $level %")
                 ControlSlider(level.toFloat(),{brightness(it.toInt())},1f..100f,onValueChangeFinished={push()})
             }
@@ -1495,13 +1590,13 @@ private fun ControlSlider(value:Float,onValueChange:(Float)->Unit,valueRange:Clo
 }
 
 
-private data class Look(val title:String,val mode:Int,val rate:Int,val colors:List<Int>,val multi:Boolean=false,val points:Int=1){
-    fun encode()=org.json.JSONArray().put(title).put(mode).put(rate).put(org.json.JSONArray(colors)).put(multi).put(points).toString()
+private data class Look(val title:String,val mode:Int,val rate:Int,val colors:List<Int>,val multi:Boolean=false,val points:Int=1,val weights:List<Int> = List(8){10}){
+    fun encode()=org.json.JSONArray().put(title).put(mode).put(rate).put(org.json.JSONArray(colors)).put(multi).put(points).put(org.json.JSONArray(weights)).toString()
 }
 private fun decodeLook(raw:String)=runCatching{
     val a=org.json.JSONArray(raw)
     val c=a.getJSONArray(3)
-    Look(a.getString(0),a.getInt(1),a.getInt(2),List(c.length()){c.getInt(it)},a.getBoolean(4),a.optInt(5,1).coerceIn(1,8))
+    Look(a.getString(0),a.getInt(1),a.getInt(2),List(c.length()){c.getInt(it)},a.getBoolean(4),a.optInt(5,1).coerceIn(1,8),List(8){(a.optJSONArray(6)?.optInt(it,10)?:10).coerceIn(1,30)})
 }.getOrNull()
 
 private val adapted=mapOf(
@@ -1559,7 +1654,8 @@ private fun LookCard(title:String,count:Int,l:Look,clock:LongState,index:Int,ena
 
 @Composable
 private fun LookRibbon(l:Look,clock:LongState,modifier:Modifier){
-    val pal=remember(l.colors,l.mode){if(l.mode in 5..17 && l.mode !in 6..9 || l.mode==19 || l.mode in 30..33 || l.mode in 37..38)circuitPalette(l.colors.joinToString(",")) else l.colors.toIntArray()}
+    val pal=remember(l.colors,l.mode){if(l.mode in 5..17 && l.mode !in 6..9 || l.mode==19 || l.mode in 29..33 || l.mode in 37..38)circuitPalette(l.colors.joinToString(",")) else l.colors.toIntArray()}
+    val mix=remember(l.weights){colorMap(l.weights)}
     val curve=remember(l.mode){FloatArray(100){i->
         val x=i/99f
         .53f+.235f*sin(x*7.4f+indexAngle(l.mode))-.11f*x
@@ -1568,7 +1664,7 @@ private fun LookRibbon(l:Look,clock:LongState,modifier:Modifier){
         val t=clock.longValue
         val mode=l.mode
         val step=when(mode){10,14,19,30,32,33->2;11,15->5;12,16->-5;13,17->-2;else->1}
-        val phase=if(mode in 149..154)0 else Math.floorMod(t/(if(mode in 37..38)255-2*l.rate else 130-l.rate)*step,if(mode==35)1198L else 1200L).toInt()
+        val phase=if(mode in 43..90)((t* (l.rate+10)/700)%1200).toInt() else if(mode in 149..154)0 else Math.floorMod(t/(if(mode in 37..38)255-2*l.rate else 130-l.rate)*step,if(mode==35)1198L else 1200L).toInt()
         val samples=if(mode<5 || mode in 20..28 || mode in 39..41)Array(3){pulse(mode,t,it,100,l.rate,(pal.firstOrNull()?:90)*2)}else null
         for(i in 0 until 100){
             val x=i/99f
@@ -1582,7 +1678,11 @@ private fun LookRibbon(l:Look,clock:LongState,modifier:Modifier){
                     if(star!=254 && star!=pal[0])break
                 }
             }
+            val drop=if(mode in 95..98)(0..5).firstNotNullOfOrNull{j->rain(mode,i*6+j,phase%600,l.points,pal,true).takeUnless{it==254}}?:254 else -1
+            val spiral=if(mode in 43..90)spiralPixel(mode,phase,600,i*6,true,pal,mix) else -1
             val alpha=when(mode){
+                in 95..98->if(drop==254).11f else 1f
+                in 43..90->if(spiral==254).12f else 1f
                 37,38->if(star==254).07f else if(star==pal[0]).63f else 1f
                 in 91..94->.55f+.44f*sin(i*.2f+phase*.07f)
                 in 34..36->if((0..5).any{chase(mode,phase%motionLength(mode),i*6+it,l.points)})1f else .08f
@@ -1592,12 +1692,12 @@ private fun LookRibbon(l:Look,clock:LongState,modifier:Modifier){
                 else->sample?.let{.09f+.91f*it.value/1000f}?:1f
             }
             val code=when{
+                drop>=0->drop
+                mode==99 || mode==29->livingSilk(i*6,if(mode==99)-phase else phase,l.points,pal,mix)
+                spiral>=0->spiral
                 star>=0->star
-                mode in 30..33->waveCode(mode,i*6,phase,pal)
-                mode==19->silk(i*6,phase,pal)
-                mode in 14..17->gradientCode(i*6,phase,pal)
+                mode==5 || mode in 10..17 || mode==19 || mode in 29..33->mixedCode(mode,i*6,phase,pal,mix)
                 pal.isEmpty()->253
-                mode==5 || mode in 10..13->pal[Math.floorMod(i*6-phase,600)/75]
                 else->pal[((i+phase/5)/6)%pal.size]
             }
             val color=when{
@@ -1618,7 +1718,7 @@ private fun indexAngle(id:Int)=id%5*.52f
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun LookSheet(title:String,options:List<Look>,clock:LongState,state:androidx.compose.foundation.lazy.LazyListState,layout:Int,level:Int,grouped:Boolean,available:Boolean,allReady:Boolean,favorites:Set<Int>,favorite:(Int)->Unit,play:(Look)->Unit,brightness:(Int)->Unit,remove:(()->Unit)?,save:(Look)->Unit,close:()->Unit){
+private fun LookSheet(title:String,options:List<Look>,clock:LongState,state:androidx.compose.foundation.lazy.LazyListState,layout:Int,level:Int,grouped:Boolean,available:Boolean,allReady:Boolean,favorites:Set<Int>,favorite:(Int)->Unit,play:(Look)->Unit,brightness:(Int)->Unit,remove:(()->Unit)?,save:(Look)->Unit,toMusic:(Look)->Unit,close:()->Unit){
     val feedback=LocalHapticFeedback.current
     var selected by remember(options){mutableIntStateOf(0)}
     var draft by remember(options){mutableStateOf(options.first())}
@@ -1644,6 +1744,7 @@ private fun LookSheet(title:String,options:List<Look>,clock:LongState,state:andr
                 Row(verticalAlignment=Alignment.CenterVertically){
                     if(editing)IconButton({editing=false;draft=options[selected]}){Icon(Icons.Rounded.ArrowBack,"Volver")}
                     Text(if(editing)"Personalizar" else title,Modifier.weight(1f),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.SemiBold)
+                    if(!mic && !editing)TextButton({toMusic(draft)},enabled=available){Text("Música")}
                     IconButton(close){Icon(Icons.Rounded.Close,"Cerrar")}
                 }
                 Surface(color=Color(0xff121e32),shape=RoundedCornerShape(24.dp)){
@@ -1666,6 +1767,30 @@ private fun LookSheet(title:String,options:List<Look>,clock:LongState,state:andr
                     else FilledTonalButton({save(draft.copy(title=name.trim()))},Modifier.weight(1.25f),enabled=name.isNotBlank()){Text("Guardar copia")}
                 }
             }
+            if(editing && !mic && draft.mode !in 43..90 && draft.colors.any{it in 0..179 || it==255})item{
+                FilledTonalButton({
+                    val palette=draft.colors.filter{it in 0..179 || it==255}
+                    draft=draft.copy(mode=43,colors=List(8){palette[it%palette.size]},rate=maxOf(75,draft.rate))
+                    slot=0;name="";editing=true
+                },Modifier.fillMaxWidth()){Text("Crear espiral con estos colores")}
+            }
+            if(editing && draft.mode in 43..90)item{
+                val k=draft.mode-43
+                fun choose(v:Int){
+                    draft=draft.copy(mode=43+v)
+                    if(!editing && allReady)play(draft)
+                }
+                @Composable fun optionsFor(label:String,values:List<String>,selectedIndex:Int,change:(Int)->Unit){
+                    Text(label,style=MaterialTheme.typography.labelLarge)
+                    LazyRow(horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                        items(values.size){j->FilterChip(j==selectedIndex,{change(j)},{Text(values[j])})}
+                    }
+                }
+                optionsFor("Desde",listOf("Base","Punta"),k%2){choose(k-k%2+it)}
+                optionsFor("Recorrido",listOf("Llenar","Regresar","Unir","Abrir","Cometa","Tres ondas"),k/2%6){choose(k/12*12+it*2+k%2)}
+                optionsFor("Ritmo",listOf("Fijo","Acelerar","Frenar","Pulsante"),k/12){choose(it*12+k%12)}
+            }
+            if(mic)item{Text("Micrófonos de las tiras · ajusta la sensibilidad a la música.",style=MaterialTheme.typography.bodySmall)}
             if(level<5 && (draft.mode in 1..4 || draft.mode in 20..24))item{
                 Text("Con brillo mínimo, el pulso puede parecer fijo. Prueba al 30 %.",style=MaterialTheme.typography.bodySmall)
             }
@@ -1687,8 +1812,8 @@ private fun LookSheet(title:String,options:List<Look>,clock:LongState,state:andr
                     OutlinedTextField(name,{name=it.take(28)},Modifier.fillMaxWidth(),label={Text("Nombre de tu efecto")},singleLine=true)
                     Text((if(mic)"Sensibilidad" else "Velocidad")+" · ${draft.rate}",Modifier.padding(top=14.dp))
                     ControlSlider(draft.rate.toFloat(),{draft=draft.copy(rate=it.toInt())},1f..100f)
-                    if(draft.mode==6 || draft.mode==7 || draft.mode==18 || draft.mode in 34..38){
-                        Text((if(draft.mode in 37..38)"Densidad" else "Puntos")+" · ${draft.points}")
+                    if(draft.mode==6 || draft.mode==7 || draft.mode==18 || draft.mode in 34..38 || draft.mode in 95..98){
+                        Text((if(draft.mode in 37..38)"Densidad" else if(draft.mode in 95..98)"Gotas" else "Puntos")+" · ${draft.points}")
                         ControlSlider(draft.points.toFloat(),{draft=draft.copy(points=it.roundToInt())},1f..8f)
                     }
                     if(draft.mode in 2..4)Row(verticalAlignment=Alignment.CenterVertically){
@@ -1705,8 +1830,22 @@ private fun LookSheet(title:String,options:List<Look>,clock:LongState,state:andr
                                 Surface({slot=i},Modifier.size(38.dp),shape=CircleShape,color=if(c==255)Color.White else if(c>=180)Color.Gray else Color.hsv(c*2f,1f,1f),border=if(i==slot)androidx.compose.foundation.BorderStroke(3.dp,MaterialTheme.colorScheme.primary)else null){}
                             }
                         }
+                        if(draft.colors.size==8 && (draft.mode==99 || draft.mode in 43..90 || draft.mode==5 || draft.mode in 10..17 || draft.mode==19 || draft.mode in 29..33)){
+                            val parts=draft.weights
+                            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                                Text("Espacio del tono · "+(parts[slot]*100f/parts.sum()).roundToInt()+" %",Modifier.weight(1f))
+                                TextButton({draft=draft.copy(weights=List(8){10})}){Text("Igualar")}
+                            }
+                            Row(Modifier.fillMaxWidth().height(12.dp)){
+                                parts.forEachIndexed{i,v->
+                                    val c=draft.colors[i]
+                                    Box(Modifier.weight(v.toFloat()).fillMaxHeight().background(if(c==255)Color.White else Color.hsv(c*2f,1f,1f)))
+                                }
+                            }
+                            ControlSlider(parts[slot].toFloat(),{v->draft=draft.copy(weights=parts.toMutableList().also{it[slot]=v.roundToInt()})},1f..30f)
+                        }
                         Wheel((draft.colors[slot]*2)%360,100,true){h->draft=draft.copy(colors=draft.colors.toMutableList().also{it[slot]=h/2})}
-                        if(raw || draft.mode==5 || draft.mode in 10..17 || draft.mode==19 || draft.mode in 30..33 || draft.mode in 37..38)TextButton({draft=draft.copy(colors=draft.colors.toMutableList().also{it[slot]=255})}){Text("Blanco")}
+                        if(raw || draft.mode in 95..99 || draft.mode in 43..90 || draft.mode==5 || draft.mode in 10..17 || draft.mode==19 || draft.mode in 29..33 || draft.mode in 37..38)TextButton({draft=draft.copy(colors=draft.colors.toMutableList().also{it[slot]=255})}){Text("Blanco")}
                     }
                 }
             }else{
@@ -1723,7 +1862,7 @@ private fun LookSheet(title:String,options:List<Look>,clock:LongState,state:andr
                     TextButton({if(confirm)remove() else confirm=true}){Text(if(confirm)"Confirmar eliminación" else "Eliminar copia")}
                 }
                 if(draft.colors.isEmpty() && raw)item{Box(Modifier.fillMaxWidth().height(32.dp),contentAlignment=Alignment.Center){Text("Paleta fija",style=MaterialTheme.typography.labelMedium)}}
-                if(draft.colors.isNotEmpty() && !(raw && nativeId!=null))item{
+                if(draft.mode !in 95..98 && draft.mode !in 43..90 && draft.colors.isNotEmpty() && !(raw && nativeId!=null))item{
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly){
                         listOf(0,15,30,60,90,120,135,150).forEach{code->
                             Surface({
@@ -1735,9 +1874,9 @@ private fun LookSheet(title:String,options:List<Look>,clock:LongState,state:andr
                         }
                     }
                 }
-                if(draft.mode==6 || draft.mode==7 || draft.mode==18 || draft.mode in 34..38)item{
+                if(draft.mode==6 || draft.mode==7 || draft.mode==18 || draft.mode in 34..38 || draft.mode in 95..98)item{
                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceEvenly){
-                        Text(if(draft.mode in 37..38)"Densidad" else "Puntos")
+                        Text(if(draft.mode in 37..38)"Densidad" else if(draft.mode in 95..98)"Gotas" else "Puntos")
                         listOf(1,2,3,5,8).forEach{n->FilterChip(draft.points==n,{draft=draft.copy(points=n);if(allReady)play(draft)},{Text("$n")})}
                     }
                 }
@@ -1749,10 +1888,13 @@ private fun LookSheet(title:String,options:List<Look>,clock:LongState,state:andr
                             Column(Modifier.weight(1f)){
                                 Text(l.title,fontWeight=FontWeight.Medium)
                                 val subtitle=when(l.mode){
+                                    in 43..90->if(l.mode%2==1)"Desde la base" else "Desde la punta"
                                     39->"Blanco neutro · suave"
                                     40->"Blanco frío · centelleo"
                                     41->"Blanco lunar · respiración"
                                     170,172,173,175->"Multicolor"
+                                    in 95..98->if(l.points==1)"Una gota" else "${l.points} gotas"
+                                    29,99->"Degradado continuo · sin apagarse"
                                     19->"Degradado en movimiento"
                                     119->"Transición de color"
                                     25->"Un tono a la vez"

@@ -30,9 +30,24 @@ internal class LivePaint(private val activity:MainActivity,private val nodes:Lis
     private var generation=0
     private var batch=0
     private var settled=false
-    private val profile=prefs.all.filterKeys{k->k=="trim" || k=="match" || k.startsWith("reverse")}
-    fun matches(lights:List<LightNode>,brightness:Int)= !closed && profile==prefs.all.filterKeys{k->k=="trim" || k=="match" || k.startsWith("reverse")} && level==brightness && lights.map{it.address}==nodes.map{it.address}
+    private val path=Path600(prefs.getInt("gap2",0),prefs.getInt("gap3",0))
+    private var mix=colorMap(emptyList())
+    private var failures=0
+    private var stable=0
+    private val profile=prefs.all.filterKeys{k->k=="trim" || k=="match" || k.startsWith("reverse") || k.startsWith("gap") || k in listOf("wraps","baseFirst","leftHand")}
+    fun matches(lights:List<LightNode>,brightness:Int)= !closed && profile==prefs.all.filterKeys{k->k=="trim" || k=="match" || k.startsWith("reverse") || k.startsWith("gap") || k in listOf("wraps","baseFirst","leftHand")} && level==brightness && lights.map{it.address}==nodes.map{it.address}
     fun close(reason:String=""){
+        if(!closed && reason.isNotEmpty() && circuitRate>0 && failures<2){
+            failures++;stable=0;main.removeCallbacksAndMessages(null)
+            val old=links.toList()
+            links.clear();busy.clear();pens.clear();subscribed.clear();init.clear();states.clear()
+            old.forEach{runCatching{it.disconnect();it.close()}}
+            waiting=false;checking=false;retried=false;previous.fill(254)
+            android.util.Log.w("FairyCircuit","Reanudando fase $phase · $reason")
+            main.postDelayed({if(!closed)start()},650L*failures)
+            return
+        }
+
         if(closed)return
         closed=true
         main.removeCallbacksAndMessages(null)
@@ -56,15 +71,32 @@ internal class LivePaint(private val activity:MainActivity,private val nodes:Lis
     private var circuitRate=0
     private var savedBands:String?=null
     private var colors=circuitPalette(null)
-    private fun nextFrame():IntArray {
+    private val baseFirst=prefs.getBoolean("baseFirst",true)
+    private val filling get()=mode==8 || mode in 43..90
+    private fun nextFrame():IntArray = when(mode){
+        in 43..90->{
+            loadPalette()
+            IntArray(600){254}.also{out->path.ids.forEachIndexed{i,id->out[id]=spiralPixel(mode,phase,path.ids.size,i,baseFirst,colors,mix)}}
+        }
+        8->path.fill(phase,ink)
+        9->IntArray(600){if(it==path.seam(phase))255 else 254}
+        42->guideFrame(path,prefs.getBoolean("baseFirst",true),prefs.getInt("wraps",16).coerceIn(6,28),prefs.getBoolean("leftHand",false))
+        else->path.map(rawFrame(),mode in 6..7 || mode==18 || mode in 34..36 || mode in 95..98)
+    }
+    private fun loadPalette(){
+        val raw=prefs.getString("runBands",null)
+        if(raw!=savedBands){savedBands=raw;colors=circuitPalette(raw?.substringBefore("|"));mix=colorMap(raw?.substringAfter("|","")?.split(",")?.mapNotNull{it.toIntOrNull()}?:emptyList())}
+    }
+    private fun rawFrame():IntArray {
         if(mode in 34..36)return IntArray(600){if(chase(mode,phase,it,points))ink else 254}
         if(mode in 6..9 || mode==18)return motionFrame(mode,phase,ink,points)
-        val raw=prefs.getString("runBands",null)
-        if(raw!=savedBands){savedBands=raw;colors=circuitPalette(raw)}
+        loadPalette()
+        if(mode in 95..98)return IntArray(600){rain(mode,it,phase,points,colors,baseFirst)}
+        if(mode==99 || mode==29)return IntArray(600){livingSilk(it,if(mode==99)-phase else phase,points,colors,mix)}
         if(mode in 37..38)return IntArray(600){sparkle(mode,it,phase,points,colors)}
-        if(mode in 30..33)return IntArray(600){waveCode(mode,it,phase,colors)}
-        return if(mode==19)IntArray(600){silk(it,phase,colors)} else if(mode>=14)IntArray(600){gradientCode(it,phase,colors)} else circuitFrame(phase,colors)
+        return IntArray(600){mixedCode(mode,it,phase,colors,mix)}
     }
+    private var heartbeat=0L
     private var phase=0
     private var frameStart=0L
     val sentPhase=androidx.compose.runtime.mutableIntStateOf(-1)
@@ -83,7 +115,7 @@ internal class LivePaint(private val activity:MainActivity,private val nodes:Lis
     }
     fun update(data:IntArray){
         require(data.size==600)
-        desired=data.copyOf()
+        desired=IntArray(600){254}.also{a->path.ids.forEach{a[it]=data[it]}}
         settled=false
         val n=++generation
         main.postDelayed({if(n==generation)close()},90000)
@@ -117,9 +149,11 @@ internal class LivePaint(private val activity:MainActivity,private val nodes:Lis
     fun start(){
         val cb=object:BluetoothGattCallback(){
             override fun onConnectionStateChange(g:BluetoothGatt,status:Int,state:Int)=dispatch{
+                if(g !in links)return@dispatch
                 if(status!=0 || state!=BluetoothProfile.STATE_CONNECTED || !g.discoverServices())close("Error al conectar el pincel")
             }
             override fun onServicesDiscovered(g:BluetoothGatt,status:Int)=dispatch{
+                if(g !in links)return@dispatch
                 val c=g.getService(service)?.getCharacteristic(tx)
                 if(c==null || status!=0)return@dispatch close("Error de servicio de dibujo")
                 if(pens.put(g,c)!=null)return@dispatch
@@ -132,6 +166,7 @@ internal class LivePaint(private val activity:MainActivity,private val nodes:Lis
                 if(!g.writeDescriptor(d))close("Error al iniciar lectura de dibujo")
             }
             override fun onDescriptorWrite(g:BluetoothGatt,d:BluetoothGattDescriptor,status:Int)=dispatch{
+                if(g !in links)return@dispatch
                 if(status!=0)return@dispatch close("Error de suscripción del pincel")
                 if(subscribed.add(g) && subscribed.size==3){
                     if(circuitRate>0)links.forEach{it.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH)}
@@ -142,6 +177,7 @@ internal class LivePaint(private val activity:MainActivity,private val nodes:Lis
             override fun onCharacteristicChanged(g:BluetoothGatt,c:BluetoothGattCharacteristic)=receive(g,c.value.copyOf())
             override fun onCharacteristicChanged(g:BluetoothGatt,c:BluetoothGattCharacteristic,b:ByteArray)=receive(g,b.copyOf())
             override fun onCharacteristicWrite(g:BluetoothGatt,c:BluetoothGattCharacteristic,status:Int)=dispatch{
+                if(g !in links)return@dispatch
                 if(status!=0)return@dispatch close("Error al pintar · $status")
                 if(busy.remove(g) && busy.isEmpty()){
                     waiting=true
@@ -168,7 +204,7 @@ internal class LivePaint(private val activity:MainActivity,private val nodes:Lis
             }
         }
         val frames=mutableMapOf<Int,ByteArray>()
-        waitMs=20L
+        waitMs=if(filling)12L else 20L
         if(init.isNotEmpty()){
             val (packets,delay)=init.removeFirst()
             waitMs=delay
@@ -179,7 +215,7 @@ internal class LivePaint(private val activity:MainActivity,private val nodes:Lis
             val reverse=reverseOrder[i]
             val other=alternate[i]
             var count=0
-            val moving=mode in 6..9 || mode==18 || mode in 34..38
+            val moving=mode in 95..98 || mode in 6..9 || mode==18 || mode in 34..38
             // Primero encender, después borrar. Cada paquete admite cinco cambios.
             for(index in offset until offset+200){
                 if(desired[index]!=previous[index] && (!moving || desired[index]!=254)){
@@ -210,13 +246,17 @@ internal class LivePaint(private val activity:MainActivity,private val nodes:Lis
         }
         if(frames.isEmpty()){
             if(circuitRate>0){
+                if(++stable>=30)failures=0
+                if(mode==42){sentPhase.intValue=0;return}
+                val rate=if(mode in 43..90)spiralRate(mode,phase,path.ids.size,circuitRate) else circuitRate
                 val paced=mode in 34..36 || mode==18 || mode==6 || mode==7
                 val elapsed=SystemClock.uptimeMillis()-frameStart
                 val pause=when{
                     mode==9 -> 310L
-                    mode in 37..38 -> (255-2*circuitRate).toLong()
-                    paced -> (265L-2*circuitRate-elapsed).coerceAtLeast(1L)
-                    else -> (105-circuitRate).toLong()
+                    filling -> (5L+(100-rate)*(100-rate)/22L-elapsed).coerceAtLeast(1L)
+                    mode in 37..38 -> (255-2*rate).toLong()
+                    paced -> (265L-2*rate-elapsed).coerceAtLeast(1L)
+                    else -> (105-rate).toLong()
                 }
                 sentPhase.intValue=phase
                 if(phase%75==0)android.util.Log.i("FairyCircuit","Fase enviada $phase")
@@ -224,7 +264,7 @@ internal class LivePaint(private val activity:MainActivity,private val nodes:Lis
                 main.postDelayed({
                     if(!closed){
                         frameStart=SystemClock.uptimeMillis()
-                        phase=advance(mode,phase)
+                        phase=if(filling)path.next(phase,rate) else advance(mode,phase)
                         desired=nextFrame()
                         waiting=false
                         pump()
@@ -234,6 +274,10 @@ internal class LivePaint(private val activity:MainActivity,private val nodes:Lis
             }
             if(!settled){settled=true;android.util.Log.i("FairyBrush","Trazo enviado")}
             return
+        }
+        if(filling && !checking && SystemClock.uptimeMillis()-heartbeat>=4000){
+            heartbeat=SystemClock.uptimeMillis()
+            for(i in 0..2)if(i !in frames)frames[i]=frame(1)
         }
         val seq=++batch
         main.postDelayed({if(seq==batch && busy.isNotEmpty())close("Error de respuesta al pintar")},3000)

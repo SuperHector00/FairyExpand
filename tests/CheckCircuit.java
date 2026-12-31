@@ -2,6 +2,63 @@ import com.hellofairy.expand.CircuitKt;
 import com.hellofairy.expand.PalettesKt;
 class CheckCircuit {
  public static void main(String[] args){
+  int[] plain=CircuitKt.colorMap(java.util.Collections.nCopies(8,10));
+  int[] shades={0,15,30,60,90,120,135,150};
+  for(int mode=43;mode<=90;mode++)for(int n:new int[]{600,575,480}){
+    boolean[] seen=new boolean[n];
+    for(int t=0;t<2*n;t++){
+      int r=CircuitKt.spiralRate(mode,t,n,90);
+      if(r<1||r>100)throw new AssertionError();
+      for(int i=0;i<n;i+=3){
+        int c=CircuitKt.spiralPixel(mode,t,n,i,true,shades,plain);
+        if(c!=CircuitKt.spiralPixel(mode,t,n,n-1-i,false,shades,plain))throw new AssertionError();
+        if(c!=254)seen[i]=true;
+      }
+    }
+    for(int i=0;i<n;i+=3)if(!seen[i])throw new AssertionError("sin paso "+mode+" "+i);
+  }
+  System.out.println("48 espirales × 3 longitudes OK");
+  for(int i=0;i<600;i++){
+    java.util.Set<Integer> colors=new java.util.HashSet<>();
+    for(int t=0;t<600;t++){
+      int c=CircuitKt.mixedCode(29,i,t,shades,plain);
+      if(c<0||c>=180||c!=CircuitKt.mixedCode(29,i,t+600,shades,plain))throw new AssertionError();
+      colors.add(c);
+    }
+    if(colors.size()<30)throw new AssertionError();
+  }
+  System.out.println("Seda continua 360000 posiciones OK");
+  for(int m=95;m<=98;m++)for(int k=1;k<=8;k++)for(int t=0;t<600;t++){
+    int lit=0;
+    for(int i=0;i<600;i++){
+      int c=CircuitKt.rain(m,i,t,k,shades,true);
+      if(c!=CircuitKt.rain(m,599-i,t+600,k,shades,false))throw new AssertionError();
+      if(c!=254)lit++;
+    }
+    if(lit==0||lit>22*k)throw new AssertionError();
+  }
+  System.out.println("19200 cuadros de lluvia OK");
+  for(int pattern=1;pattern<=8;pattern++){
+    int changed=0;
+    for(int i=0;i<600;i++)for(int t=0;t<600;t++){
+      int c=CircuitKt.livingSilk(i,t,pattern,shades,plain);
+      if(c<0||c>=180||c!=CircuitKt.livingSilk(i,t-600,pattern,shades,plain))throw new AssertionError();
+      if(c!=CircuitKt.livingSilk(i,0,pattern,shades,plain)){
+        if(pattern==2&&(i<200||i>=400)||pattern==3&&i>=200&&i<400)throw new AssertionError();
+        changed++;
+      }
+    }
+    if(changed==0)throw new AssertionError();
+  }
+  System.out.println("8 recorridos siempre encendidos OK");
+  int[] wide=CircuitKt.colorMap(java.util.Arrays.asList(30,10,10,10,10,10,10,10));
+  int[] testPal={0,15,30,60,90,120,135,150};
+  for(int k=0;k<600;k++){
+   if(plain[k]!=k || (wide[k]<75)!=(k<180))throw new AssertionError();
+   for(int m=30;m<=33;m++)for(int t=0;t<600;t+=7)
+    if(CircuitKt.mixedCode(m,k,t,testPal,plain)!=CircuitKt.waveCode(m,k,t,testPal))throw new AssertionError();
+  }
+  System.out.println("Proporciones y paridad de giros OK");
   for(int n=1;n<=8;n++)for(int phase=0;phase<600;phase++){
     int[] a=CircuitKt.motionFrame(18,phase,0,n);
     for(int i=0;i<600;i++){

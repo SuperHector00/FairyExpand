@@ -85,3 +85,99 @@ internal fun sparkle(mode:Int,index:Int,phase:Int,count:Int,p:IntArray):Int {
         else->p[0]
     }
 }
+
+// Convierte la distancia a la fase de una paleta de ocho intervalos ponderados.
+internal fun colorMap(weights:List<Int>):IntArray{
+    val w=weights.takeIf{it.size==8 && it.all{v->v in 0..30} && it.sum()>0}?:List(8){10}
+    val total=w.sum()
+    var j=0
+    var start=0
+    return IntArray(600){i->
+        val x=i*total
+        while(x>=start+600*w[j]){start+=600*w[j];j++}
+        j*75+(x-start)*75/(600*w[j])
+    }
+}
+private val ripple=IntArray(600){i->(19*kotlin.math.sin(i*Math.PI/300)).toInt()}
+internal fun mixedCode(mode:Int,i:Int,t:Int,p:IntArray,map:IntArray):Int{
+    val x=when(mode){29->i+ripple[Math.floorMod(3*i+t,600)];32->2*minOf(i,600-i);33->i*3;else->i}
+    val shift=when(mode){30-> -t;31->2*minOf(t%600,600-t%600);else->t}
+    val y=map[Math.floorMod(x-shift,600)]
+    return when(mode){
+        19,in 29..33->silk(y,0,p)
+        in 14..17->gradientCode(y,0,p)
+        else->p[y/75]
+    }
+}
+
+// 2 orígenes × 6 recorridos × 4 ritmos. Los códigos 91–94 son Música.
+internal fun spiralRate(mode:Int,t:Int,n:Int,rate:Int):Int {
+    val x=t%n*100/n
+    val scale=when((mode-43)/12){
+        1->25+x
+        2->125-x
+        3->45+2*kotlin.math.abs((x*5)%100-50)
+        else->100
+    }
+    return (rate*scale/100).coerceIn(1,100)
+}
+
+internal fun spiralPixel(mode:Int,t:Int,n:Int,i:Int,baseFirst:Boolean,p:IntArray,mix:IntArray):Int{
+    val style=(mode-43)/2%6
+    val x=if(((mode-43)%2==0)==baseFirst)i else n-1-i
+    val pos=t%n
+    val distance=when(style){
+        2->2*minOf(x,n-1-x)
+        3->n-1-2*minOf(x,n-1-x)
+        else->x
+    }
+    val head=if(t<n)pos else n-1-pos
+    val lit=when(style){
+        1->if(t<n)x<=pos else x<n-1-pos
+        4->{
+            // Avance suave y cola por densidad espacial, sin modular el brillo global.
+            val h=softHead(head,n)
+            val d=kotlin.math.abs(x-h)
+            val radius=n/8
+            d<radius && (d<6 || (x*137%251)*radius < (radius-d)*251)
+        }
+        5->head-x in 0 until n/3 && (head-x)%(n/9)<n/18
+        else->(distance<=pos)==(t<n)
+    }
+    if(!lit)return 254
+    val band=x*600/n
+    return mixedCode(if(style==5)5 else 19,band,0,p,mix)
+}
+
+private val easeTable=IntArray(601){i->(300*(1-kotlin.math.cos(i*Math.PI/600))).toInt()}
+private fun softHead(head:Int,n:Int)=easeTable[head*600/(n-1)]*(n-1)/600
+
+// Cada gota conserva su tono al cruzar una unión. El ciclo cierra en 600 fases.
+internal fun rain(mode:Int,i:Int,t:Int,count:Int,p:IntArray,baseFirst:Boolean):Int{
+    val x=if(baseFirst)i else 599-i
+    val length=when(mode){97->22;98->3;else->9}
+    for(j in 0 until count){
+        val up=mode==95 || (mode==98 && j%2==0)
+        val head=(t*(1+j%2)+600*j/count+j*11)%600
+        val d=Math.floorMod(head-(if(up)x else 599-x),600)
+        if(d<length)return p[(j*3+if(d<2)0 else if(d<length/2)1 else 2)%8]
+    }
+    return 254
+}
+
+// Zonas de seda. El fondo conserva el degradado incluso entre los pasos móviles.
+internal fun livingSilk(i:Int,t:Int,pattern:Int,p:IntArray,map:IntArray):Int{
+    val x=Math.floorMod(i-t,600)
+    val y=Math.floorMod(i+t,600)
+    val shift=when(pattern){
+        2->if(i in 200..399)t else 0
+        3->if(i !in 200..399)t else 0
+        4->if(i/75%2==0)t else -t
+        5->if(x<100)150 else 0
+        6->if(y%150<40)75 else 0
+        7->if(i<300)t else -t
+        8->if(x%200<25 || y%200<25)300 else 0
+        else->return mixedCode(29,i,t,p,map)
+    }
+    return mixedCode(19,i,shift,p,map)
+}

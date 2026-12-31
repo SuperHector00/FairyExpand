@@ -2,6 +2,32 @@ import com.hellofairy.expand.*;
 import java.util.*;
 class CheckMount {
  public static void main(String[] args) {
+   for(int a=0;a<=60;a+=5)for(int b=0;b<=60;b+=5){
+     Path600 path=new Path600(a,b);
+     int n=600-a-b;
+     if(path.getIds().length!=n || path.seam(7)!=199 || path.seam(8)!=200+a || path.seam(23)!=399 || path.seam(24)!=400+b)throw new AssertionError();
+     int[] guide=MountKt.guideFrame(path,true,16,false);
+     if(guide[0]!=0||guide[200+a]!=60||guide[400+b]!=120)throw new AssertionError();
+     for(int rate:new int[]{1,52,75,86,100}){
+        int t=0,loops=0;
+        boolean full=false,empty=false;
+        do{
+           if(t==n-1||t==2*n-1){
+             int[] pixels=path.fill(t,12);
+             for(int j=0;j<600;j++){
+                boolean lit=t==n-1 && (j<200||j>=200+a&&j<400||j>=400+b);
+                if(pixels[j]!=(lit?12:254))throw new AssertionError();
+             }
+             if(t==n-1)full=true;else empty=true;
+           }
+           int next=path.next(t,rate);
+           if(++loops>2*n||next!=0&&(next<=t||next>t+5))throw new AssertionError();
+           t=next;
+        }while(t!=0);
+        if(!full||!empty)throw new AssertionError();
+     }
+   }
+   System.out.println("845 ciclos de espiral OK");
    var ids=List.of("M2-A","RSL8","M2-B");
    int cases=0;
    for(String a:ids)for(String b:ids)for(String c:ids){
