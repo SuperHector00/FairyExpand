@@ -128,6 +128,14 @@ internal val spaceNames=listOf("Abanico","Carrusel","Faro","Cascada","Doble hél
                             }
                         }
                         3->{
+                            if(SoundState.playing>=0)FilledTonalButton({
+                                ctx.startService(Intent(ctx,Carols::class.java).setAction(if(SoundState.paused)"play" else "pause"))
+                            },Modifier.fillMaxWidth()){Text(if(SoundState.paused)"Continuar" else "Pausar")}
+                            var laps by remember{mutableIntStateOf(prefs.getInt("songLaps",3))}
+                            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                                Text("Vueltas")
+                                listOf(1,2,3,5).forEach{n->FilterChip(laps==n,{laps=n;prefs.edit().putInt("songLaps",n).apply()},{Text("$n")})}
+                            }
                             Text("Sonido del teléfono · reproducción aleatoria en segundo plano")
                             Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
                                 listOf("Serie clásica","Caja musical").forEachIndexed{i,label->FilterChip(chip==(i==0),{

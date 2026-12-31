@@ -203,3 +203,27 @@ internal fun tide(i:Int,t:Int,pattern:Int,p:IntArray,map:IntArray):Int{
     if(pattern==7 || v%75<39 || a==255 || b==255)return a
     return Math.floorMod(a+(Math.floorMod(b-a+90,180)-90)/2,180)
 }
+
+// The front reverses at the far end. Hue advances through the entire round trip.
+internal fun flowSpiral(mode:Int,t:Int,n:Int,i:Int,base:Boolean,p:IntArray,mix:IntArray,moving:Boolean,pattern:Int):Int{
+    val mask=spiralPixel(mode,t,n,i,base,p,mix)
+    if(!moving)return mask
+    if(pattern<=4 && mask==254)return 254
+    val x=if(((mode-43)%2==0)==base)i else n-1-i
+    val pos=x*600/n
+    val spin=t*300/n
+    val front=if(t<n)t else 2*n-1-t
+    val h=front*600/n
+    val wave=ripple[Math.floorMod(pos*2-spin*3,600)]
+    val band=when(pattern){
+        1->pos-spin
+        2->pos-spin+wave*2
+        3->pos+spin
+        4->2*pos-spin
+        5->pos-spin+((100-kotlin.math.abs(pos-h)).coerceAtLeast(0)*2)
+        6->pos-spin+wave*2+ripple[Math.floorMod(pos-h,600)]*3
+        7->2*pos-spin+ripple[Math.floorMod(pos-h,600)]*3
+        else->pos-h+wave
+    }
+    return silk(mix[Math.floorMod(band,600)],0,p)
+}

@@ -1,10 +1,14 @@
-# Fairy Expand 0.22.0
+# Fairy Expand 0.23.0
 
 **Efectos → Clásicos** reúne las 80 escenas del controlador. La bombilla identifica las escenas que se reproducen sin móvil. Elige una tarjeta y espera la respuesta antes de cerrar la app. El botón **Recuperar escena nativa** reenvía la última escena que las tres tiras confirmaron. Si la versión con colores ajustados se ve extraña, prueba **Solo escena** para omitir la segunda escritura de la paleta.
 
 **Efectos** reproduce al tocar una tarjeta o variante. El botón ▶ reproduce sin abrir los ajustes. Para conservar una animación compatible al alejarte, pulsa el icono de descarga, confirma y espera a que terminen los ocho pasos. Se sustituye el dibujo de las tres tiras.
 
-**Más (⋯)** contiene Espacio, Ruleta, Mapa y Audio. Los controles de color y animación usan el tema expresivo de Material 3.
+**Más** es la quinta pestaña. Abre Ruleta, Audio, Espacio o Mapa. En Audio puedes elegir una, dos, tres o cinco vueltas por pista. La sesión multimedia ofrece portada, pausa, reinicio y siguiente. La superficie concreta de los controles depende del teléfono.
+
+**Aurora en espiral** separa el avance de la luz y el giro del color. Prueba Seda · bajar y volver para ver el llenado, o bien Ondas sin apagar para mantener el fondo iluminado. En Editar puedes elegir Degradado. El dado ofrece mezclas opcionales.
+
+**Segundo plano.** Puedes minimizar durante un efecto en vivo con el móvil cerca. El servicio Bluetooth se detiene al terminar el efecto, cerrar la tarea o perder definitivamente la conexión. No se mantiene un bloqueo permanente de CPU. Android puede reducir la actividad en suspensión. Para guardar una secuencia, permanece en la pantalla de envío hasta terminar.
 
 **Luces → Horario diario** permite consultar y programar encendido y apagado en las tres tiras. Las horas iniciales son 17:00 y 00:00. El botón Leer consulta cuántas coinciden con esas horas. Programar sincroniza el reloj y solicita repetición diaria. No se activa al instalar. El controlador debe permanecer alimentado y admitir temporizadores compatibles. Programar usa las posiciones 2 y 3 del primer banco y sustituye sus horas inactivas. Si detecta horarios activos ajenos en ese banco, se detiene. El segundo banco no se consulta. Comprueba el resultado tras el envío y vuelve a leer después de un corte de corriente. La ejecución a la hora prevista queda pendiente de validación física.
 

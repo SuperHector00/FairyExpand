@@ -34,6 +34,21 @@ class CheckWaves {
       }
     }
   }
+  for(int n:new int[]{480,568,600})for(int variant=1;variant<=8;variant++)for(boolean base:new boolean[]{false,true}){
+    for(int j=0;j<n;j++){
+      Set<Integer> hues=new HashSet<>();
+      for(int t=0;t<2*n;t+=7){
+        int a=CircuitKt.flowSpiral(46,t,n,base?n-1-j:j,base,p,map,true,variant);
+        if(variant<=4){
+          int head=t<n?t:2*n-2-t;
+          if((a!=254)!=(j<=head))throw new AssertionError("return");
+        }else if(a==254)throw new AssertionError("dark");
+        if(a!=254)hues.add(a);
+      }
+      if(variant>=5 && hues.size()<4)throw new AssertionError("static "+variant+" "+j);
+    }
+  }
+  System.out.println("48 aurora runs OK");
   System.out.println("8 waves, no static pixels, 2 directions, spiral tip-return OK");
  }
 }

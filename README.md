@@ -2,7 +2,7 @@
 
 **Tres tiras de 200 LED. Un recorrido de 600 luces.** Una app Android independiente para montar un árbol con controladores Hello Fairy de dos generaciones, pintar cada LED y diseñar efectos que atraviesan las uniones.
 
-[**Descargar el APK firmado**](https://github.com/SuperHector00/FairyExpand/releases/latest/download/FairyExpand-0.22.0-public.apk) · [Versiones](https://github.com/SuperHector00/FairyExpand/releases) · [Reportar un problema](https://github.com/SuperHector00/FairyExpand/issues)
+[**Descargar el APK firmado**](https://github.com/SuperHector00/FairyExpand/releases/latest/download/FairyExpand-0.23.0-public.apk) · [Versiones](https://github.com/SuperHector00/FairyExpand/releases) · [Reportar un problema](https://github.com/SuperHector00/FairyExpand/issues)
 
 ![Ejemplos de las paletas y recorridos de Fairy Expand](docs/modos.svg)
 
@@ -11,8 +11,8 @@
 Para copiar un montaje, usa **Luces → Exportar**, pasa el JSON por privado y elige **Luces → Importar** en el otro teléfono. Contiene direcciones Bluetooth, mapa y ajustes. Evita publicarlo. Cierra la app en el teléfono anterior para liberar las conexiones. [Guía de transferencia y calibración](docs/guia.md)
 
 <p align="center">
-  <img src="docs/inicio.png" alt="Banderas, Clásicos y Espirales" width="31%">
-  <img src="docs/espacio.png" alt="Efectos espaciales" width="31%">
+  <img src="docs/inicio.png" alt="Aurora en espiral y Arcoíris de seda" width="31%">
+  <img src="docs/mas.png" alt="Pestaña Más" width="31%">
   <img src="docs/ruleta.png" alt="Ruleta para seis jugadores" width="31%">
 </p>
 
@@ -38,7 +38,11 @@ Para copiar un montaje, usa **Luces → Exportar**, pasa el JSON por privado y e
 
 **Efectos** reproduce al tocar una tarjeta o variante. El botón ▶ reproduce sin abrir los ajustes. Para conservar una animación compatible al alejarte, pulsa el icono de descarga, confirma y espera a que terminen los ocho pasos. Se sustituye el dibujo de las tres tiras.
 
-**Más (⋯)** contiene Espacio, Ruleta, Mapa y Audio. Los controles de color y animación usan el tema expresivo de Material 3.
+**Más** es la quinta pestaña. Abre Ruleta, Audio, Espacio o Mapa. En Audio puedes elegir una, dos, tres o cinco vueltas por pista. La sesión multimedia ofrece portada, pausa, reinicio y siguiente. La superficie concreta de los controles depende del teléfono.
+
+**Aurora en espiral** separa el avance de la luz y el giro del color. Prueba Seda · bajar y volver para ver el llenado, o bien Ondas sin apagar para mantener el fondo iluminado. En Editar puedes elegir Degradado. El dado ofrece mezclas opcionales.
+
+**Segundo plano.** Puedes minimizar durante un efecto en vivo con el móvil cerca. El servicio Bluetooth se detiene al terminar el efecto, cerrar la tarea o perder definitivamente la conexión. No se mantiene un bloqueo permanente de CPU. Android puede reducir la actividad en suspensión. Para guardar una secuencia, permanece en la pantalla de envío hasta terminar.
 
 **Luces → Horario diario** permite consultar y programar encendido y apagado en las tres tiras. Las horas iniciales son 17:00 y 00:00. El botón Leer consulta cuántas coinciden con esas horas. Programar sincroniza el reloj y solicita repetición diaria. No se activa al instalar. El controlador debe permanecer alimentado y admitir temporizadores compatibles. Programar usa las posiciones 2 y 3 del primer banco y sustituye sus horas inactivas. Si detecta horarios activos ajenos en ese banco, se detiene. El segundo banco no se consulta. Comprueba el resultado tras el envío y vuelve a leer después de un corte de corriente. La ejecución a la hora prevista queda pendiente de validación física.
 
@@ -81,7 +85,7 @@ En Espirales, pulsa ▶ para empezar o abre la tarjeta y elige entre 21 variante
 - **Crear espiral con estos colores** toma hasta ocho tonos de una escena con paleta disponible. La espiral genera su propia animación. En el editor, selecciona un tono y ajusta la proporción que ocupa.
 - **Música** cambia al motor de sonido de cada controlador. **Volver a…** reinicia el efecto anterior durante la misma sesión. No se solicita acceso al micrófono del teléfono.
 - **Luces → Tramos verticales** omite los LED que suben por el tronco al inicio de las tiras 2 y 3. Ajusta por separado los dos tramos y comprueba las uniones con la guía. Estos recortes se aplican al dibujo y a los efectos por LED.
-- Mantén la app en primer plano para las animaciones por LED. La velocidad real depende del enlace Bluetooth y de cuántos LED cambien en cada paso.
+- Mantén el teléfono dentro del alcance Bluetooth para los efectos en vivo. La velocidad real depende del enlace Bluetooth y de cuántos LED cambien en cada paso.
 
 ## Por qué nació
 

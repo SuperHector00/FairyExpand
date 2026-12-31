@@ -84,6 +84,24 @@ data class LightNode(
 )
 
 class MainActivity : ComponentActivity() {
+    internal var background=false
+        private set
+    private var streaming=false
+    private fun beginPlayback(){
+        LightPlayback.owner=java.lang.ref.WeakReference(this)
+        streaming=runCatching{
+            startForegroundService(android.content.Intent(this,LightPlayback::class.java))!=null
+        }.getOrDefault(false)
+    }
+    private fun finishPlayback(){
+        if(streaming && LightPlayback.owner.get()===this){
+            streaming=false
+            LightPlayback.owner.clear()
+            stopService(android.content.Intent(this,LightPlayback::class.java))
+        }
+    }
+    internal fun stopActive(){endPaint();flow?.stop();finishPlayback()}
+    override fun onStart(){super.onStart();background=false}
     private var live:LivePaint?=null
     private var effect=5
     private var circuit by mutableStateOf(false)
@@ -91,6 +109,7 @@ class MainActivity : ComponentActivity() {
         live?.close()
         live=null
         if(circuit){
+            finishPlayback()
             circuit=false
             configuring=false
             window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -200,8 +219,9 @@ class MainActivity : ComponentActivity() {
                         else if(!hasBlePermissions()) requestBlePermissions()
                         else if(lights.size==3 && !configuring && !scanning){
                             configuring=true
-                            statusText="Flujo por tramos · $limit % · mantén abierta la app"
-                            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                            val continuous=mode !in listOf(9,42) && mode !in 209..212
+                            if(continuous)beginPlayback()
+                            statusText=if(continuous && !streaming)"Solo en primer plano" else "Reproduciendo"
                             if(mode in 5..19 || mode in 29..38 || mode in 42..90 || mode in 95..99 || mode in 200..212){
                                 effect=mode
                                 circuit=true
@@ -209,6 +229,7 @@ class MainActivity : ComponentActivity() {
                                 live?.startCircuit(rate,mode,color)
                             }else flow=Flow(this,mode,limit,rate,color){ msg ->
                                 window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                                finishPlayback()
                                 flow=null
                                 configuring=false
                                 statusText=msg
@@ -282,9 +303,12 @@ class MainActivity : ComponentActivity() {
             retryPending=false
             finishAudit("Envío interrumpido")
         }else if(auditRunning)finishAudit("Prueba detenida")
-        endPaint();group?.stop();flow?.stop();super.onStop()
+        background=true
+        if(!streaming || isFinishing)stopActive()
+        group?.stop()
+        super.onStop()
     }
-    override fun onDestroy() { ble.release(); super.onDestroy() }
+    override fun onDestroy() { stopActive();ble.release(); super.onDestroy() }
     private fun moveLight(index: Int, delta: Int) {
         if (configuring || scanning) return
         val target = index + delta
@@ -705,8 +729,8 @@ private fun FairyScreen(
             onSend(p.first,p.second)
         }
     }
-    val tabs=listOf("Escenas","Color","Dibujo","Luces")
-    val icons=listOf(Icons.Rounded.AutoAwesome,Icons.Rounded.Palette,Icons.Rounded.Brush,Icons.Rounded.Lightbulb)
+    val tabs=listOf("Escenas","Color","Dibujo","Luces","Más")
+    val icons=listOf(Icons.Rounded.AutoAwesome,Icons.Rounded.Palette,Icons.Rounded.Brush,Icons.Rounded.Lightbulb,Icons.Rounded.GridView)
     val pager=rememberPagerState(pageCount={tabs.size})
     val page=pager.currentPage
     val scope=rememberCoroutineScope()
@@ -810,7 +834,7 @@ private fun FairyScreen(
         if(status.startsWith("Escena ") && status.contains("confirmada") || status.startsWith("DIY · lectura 3/3"))power=true
     }
     val restore=remember(status,ready){prefs.getString("lastController",null)?.split(",")?.mapNotNull{it.toIntOrNull()}?.toIntArray()}
-    var more by remember{mutableStateOf(false)}
+
     val lastSequence=remember(ready){prefs.getString("lastSequence",null)?.split(",")?.mapNotNull{it.toIntOrNull()}?.toIntArray()}
     fun storeAnimation(cmd:IntArray){
         deferredLook=null
@@ -940,7 +964,7 @@ private fun FairyScreen(
         }
 
     }},topBar={TopAppBar(title={
-        if(page==2 || page==3)Text(tabs[page],fontWeight=FontWeight.SemiBold)
+        if(page>=2)Text(tabs[page],fontWeight=FontWeight.SemiBold)
         else Surface({picker=true},shape=CircleShape){
             Row(Modifier.padding(horizontal=8.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically){
                 Text(name(target),maxLines=1,overflow=TextOverflow.Ellipsis,modifier=Modifier.weight(1f,false),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.SemiBold)
@@ -948,14 +972,6 @@ private fun FairyScreen(
             }
         }
     },actions={
-        if(page==0)Box{
-            IconButton({more=true}){Icon(Icons.Rounded.MoreHoriz,"Más")}
-            DropdownMenu(expanded=more,onDismissRequest={more=false}){
-                listOf("Espacio","Ruleta","Mapa","Audio").forEachIndexed{i,label->
-                    DropdownMenuItem(text={Text(label)},leadingIcon={Icon(listOf(Icons.Rounded.Explore,Icons.Rounded.Casino,Icons.Rounded.Map,Icons.Rounded.MusicNote)[i],null)},onClick={more=false;space=i})
-                }
-            }
-        }
         if(SoundState.playing>=0)TextButton({space=3}){Text("♫")}
         if((configuring && !playing) || pending!=null || scanning)CircularProgressIndicator(Modifier.size(18.dp),strokeWidth=2.dp)
 
@@ -1006,6 +1022,23 @@ private fun FairyScreen(
                 Text(if(paused)"Continuar" else "Pausa")
             }
         }
+        if(page==4){
+            listOf(1,3,0,2).forEach{i->item(key="tool$i"){
+                val label=listOf("Espacio","Ruleta","Mapa del árbol","Audio")[i]
+                val icon=listOf(Icons.Rounded.Explore,Icons.Rounded.Casino,Icons.Rounded.Map,Icons.Rounded.MusicNote)[i]
+                val touch=remember{androidx.compose.foundation.interaction.MutableInteractionSource()}
+                val pressed by touch.collectIsPressedAsState()
+                val pop=androidx.compose.animation.core.animateFloatAsState(if(pressed).95f else 1f,spring(.62f,450f),label="Herramienta")
+                Surface({feedback.performHapticFeedback(HapticFeedbackType.TextHandleMove);space=i},
+                    Modifier.fillMaxWidth().graphicsLayer{scaleX=pop.value;scaleY=scaleX},interactionSource=touch,shape=RoundedCornerShape(26.dp)){
+                    Row(Modifier.background(Brush.linearGradient(listOf(Color(cardColors[i+2]),Color(0xff151624)))).padding(21.dp),verticalAlignment=Alignment.CenterVertically){
+                        Icon(icon,null,Modifier.size(38.dp),tint=listOf(Color(0xff92c5ff),Gold,Iris,Color(0xffffabc8))[i])
+                        Text(label,Modifier.weight(1f).padding(start=18.dp),color=Color.White,style=MaterialTheme.typography.titleLarge)
+                        Icon(Icons.Rounded.ChevronRight,null,tint=Color.White)
+                    }
+                }
+            }}
+        }
         if(page==3)item{FilledTonalButton({space=2},Modifier.fillMaxWidth()){Text("Calibrar el árbol")}}
         if(page==3)item{
             val context=androidx.compose.ui.platform.LocalContext.current
@@ -1046,10 +1079,37 @@ private fun FairyScreen(
             fun stars(name:String,base:Int,hot:Int,fade:Int,n:Int,rate:Int,dark:Boolean=false)=Look(name,if(dark)38 else 37,rate,listOf(base,hot,fade,base,base,base,base,base),points=n)
             val ice=listOf(255,105,120,255,110,120,255,100)
             val pearl=List(8){255}
+            val dawn=listOf(158,175,14,32,62,87,112,138)
+            val auroras=listOf(
+                Look("Seda · bajar y volver",46,84,bands,true,1),
+                Look("Aurora lenta",46,70,dawn,true,2),
+                Look("Seda siempre encendida",46,85,bands,true,5),
+                Look("Ondas sin apagar",46,82,dawn,true,6),
+                Look("Doble arcoíris",46,91,bands,true,7),
+                Look("Marea de regreso",46,88,dawn,true,8),
+                Look("Cometa de seda",52,94,bands,true,3),
+                Look("Tres olas",54,96,dawn,true,4),
+                Look("Bruma acelerada",58,90,bands,true,2),
+                Look("Amanecer pulsante",82,95,dawn,true,6),
+                Look("Reflejos polares",46,82,ice,true,5),
+                Look("Aurora de fuego",46,83,fire,true,6))
             val choices=listOf(
+                "Aurora en espiral" to (auroras+spectra.mapIndexed{i,(name,p)->Look(name,46,72+i*2,p,true,1+i%8)}),
+                "Arcoíris de seda" to spectra.mapIndexed{i,(name,p)->Look(name,if(i%3==2)99 else 29,52+3*i,p,false,1)},
                 "Banderas" to flags,
+                "Fantasía polar" to listOf(
+                    Look("Cielo eléctrico",29,81,spectra[4].second,true,6),
+                    Look("Gotas de cristal",97,88,spectra[2].second,points=6),
+                    Look("Luz de bengala",38,77,listOf(0,25,10,0,0,0,0,0),points=8),
+                    Look("Reflejo de luna",32,82,spectra[8].second),
+                    Look("Pulsos de coral",1,64,listOf(7)),
+                    Look("Cometa caribeño",52,93,spectra[9].second,true,2),
+                    Look("Órbita de cobre",46,85,spectra[11].second,true,7),
+                    Look("Oleaje de cuarzo",31,77,spectra[1].second),
+                    Look("Eclipse gemelo",29,76,spectra[10].second,true,3),
+                    Look("Lluvia cruzada",98,85,spectra[6].second,points=8)),
                 "Clásicos" to (listOf(1,19)+(1..80).filter{it!=1 && it!=19}).map{original(it)},
-                "Espirales" to listOf(
+                "Espirales" to (auroras.take(4)+listOf(
                     Look("Punta · ida y vuelta",46,90,bands),
                     Look("Arcoíris progresivo",44,90,bands),
                     Look("Aurora de jade",45,85,listOf(56,73,90,108,127,112,89,68)),
@@ -1070,8 +1130,9 @@ private fun FairyScreen(
                     Look("Latido carmesí",79,94,fire),
                     Look("Tres pulsos",89,100,sky),
                     Look("Atardecer lento",70,88,fire),
-                    Look("Despegue",63,100,bands)),
+                    Look("Despegue",64,100,bands))),
                 "Ondas continuas" to listOf(
+                    Look("Arcoíris lento",29,57,bands,true,1),Look("Aurora de ida y vuelta",29,75,dawn,true,2),Look("Doble seda",29,82,bands,true,5),
                     Look("Arcoíris viajero",29,98,bands,true,1),
                     Look("Oleaje de regreso",99,94,bands,true,2),
                     Look("Espejo boreal",29,95,sky,true,3),
@@ -1083,6 +1144,7 @@ private fun FairyScreen(
                     Look("Fuego y oro",29,96,fire,true,6),
                     Look("Océano helado",99,88,ice,true,1)),
                 "Auroras" to listOf(
+                    Look("Seda lenta",29,56,bands),Look("Degradado inverso",99,72,dawn),
                     Look("Arcoíris ondulante",29,92,bands),
                     Look("Cortinas de jade",29,84,listOf(60,68,80,105,122,98,87,75),points=4),
                     Look("Cielo de Islandia",99,72,sky,points=7),
@@ -1094,12 +1156,15 @@ private fun FairyScreen(
                     Look("Nieve al revés",95,64,pearl,points=6),
                     Look("Hilos de plata",97,80,pearl,points=4),
                     Look("Cruce de estrellas",98,90,ice,points=8),
+                    Look("Lluvia arcoíris",95,84,bands,points=5),
+                    Look("Gotas de aurora",97,72,dawn,points=7),
                     Look("Lluvia de confeti",96,96,bands,points=8),
                     Look("Ríos de neón",97,88,bands,points=6),
                     Look("Luciérnagas",98,62,fire,points=5),
                     Look("Chispas de cobre",95,98,fire,points=7),
                     Look("Una gota",96,81,ice,points=1)),
                 "Seda viva" to listOf(
+                    Look("Arcoíris pausado",29,60,dawn),Look("Seda de ida y vuelta",31,72,bands),
                     Look("Arcoíris de seda",29,90,bands),
                     Look("Regreso de seda",99,90,bands),
                     Look("Doble arcoíris",29,97,listOf(0,35,85,135,0,35,85,135)),
@@ -1128,7 +1193,9 @@ private fun FairyScreen(
             )
             (choices+collections.map{(name,ids)->name to ids.map{adapted[it]?:original(it)}}).forEachIndexed{i,(title,options)->item(key="featured$i"){
                 val pick=chosen[title]?.takeIf{c->options.any{it.title==c.title}}?:options.first()
-                LookCard(title,options.size,pick,clock,i,if(pick.mode>=100)available else lights.size==3,{launchLook(pick)}){openLooks(title,listOf(pick)+options.filterNot{it.title==pick.title})}
+                val presets=remember(title){collectionMix(title)}
+                val current=chosen[title]?.takeIf{c->presets.any{it.title==c.title}}?:pick
+                LookCard(title,options.size+presets.size,current,clock,i,if(current.mode>=100)available else lights.size==3,{launchLook(current)}){openLooks(title,listOf(current)+(options+presets).filterNot{it.title==current.title})}
             }}
         }
         if(page==0 && section==3){
@@ -1788,6 +1855,60 @@ private fun decodeLook(raw:String)=runCatching{
 }.getOrNull()
 
 // Each stripe is split across adjacent anchors with equal total weight.
+private fun collectionMix(title:String):List<Look> = spectra.mapIndexedNotNull{i,(name,p)->
+    val slow=54+i*3
+    val speed=74+i*2
+    val count=2+i%6
+    when(title){
+        "Espirales"->Look("Vuelta · "+name,46,speed,p,true,1+i%4)
+        "Ondas continuas"->Look("Marea · "+name,46,speed,p,true,5+i%4)
+        "Auroras"->Look("Velo · "+name,29,slow,p,true,6)
+        "Lluvia"->Look("Gotas · "+name,95+i%4,speed,p,points=count)
+        "Seda viva"->Look("Trenza · "+name,99,slow,p,points=4+i%5)
+        "Arcoíris"->Look("Prisma · "+name,listOf(19,30,31,32,33)[i%5],slow,p)
+        "Destellos"->Look("Estrellas · "+name,37+i%2,slow,listOf(p[0],255,p[4])+p.drop(3),points=count)
+        "Pulso y parpadeo"->Look("Latido · "+name,listOf(1,21,22,23,24,26)[i%6],slow,listOf(p[i%8]))
+        "Movimiento"->Look("Órbita · "+name,listOf(6,7,18,34,35,36)[i%6],speed,listOf(p[i%8]),points=count)
+        "Paisajes"->Look("Horizonte · "+name,29,slow,p,true,3)
+        "Entre tiras"->Look("Diálogo · "+name,2+i%3,slow,listOf(p[i%8]),true)
+        "Franjas de color"->Look("Bandas · "+name,10+i%8,slow,p)
+        else->null
+    }
+}
+private val spectra=listOf(
+    "Prisma" to listOf(0,15,30,60,90,115,140,160),
+    "Cuarzo" to listOf(147,157,168,12,25,170,150,136),
+    "Laguna" to listOf(64,78,91,101,119,135,108,85),
+    "Solsticio" to listOf(175,7,16,24,34,17,4,162),
+    "Boreal" to listOf(52,72,86,108,130,152,121,87),
+    "Cereza" to listOf(161,175,3,15,162,145,136,148),
+    "Caleidoscopio" to listOf(108,138,166,13,39,69,86,98),
+    "Mandarina" to listOf(7,18,29,42,67,79,40,22),
+    "Medianoche" to listOf(112,119,129,142,157,135,123,95),
+    "Caribe" to listOf(94,74,47,23,12,40,79,110),
+    "Eclipse" to listOf(135,110,87,117,158,0,20,161),
+    "Cobre" to listOf(170,6,16,28,13,4,178,166)
+)
+private fun remix(source:Look):Look {
+    val (name,p)=spectra.random()
+    val offset=kotlin.random.Random.nextInt(8)
+    val colors=List(8){p[(it+offset)%8]}
+    val m=source.mode
+    val spiral=m in 43..90
+    val count=when(m){
+        in 43..90,29,99,in 95..98,in 34..38,6,7,18->(1..8).random()
+        else->source.points
+    }
+    val palette=when(m){
+        37,38->listOf(colors[0],255,colors[3])+colors.drop(3)
+        in 0..4,6,7,8,18,in 20..28,in 34..36->listOf(colors.first())
+        else->colors
+    }
+    return source.copy(title=name+" · "+source.title.substringAfterLast(" · "),colors=palette,
+        rate=if(spiral)(73..98).random() else (40..96).random(),
+        multi=spiral || source.multi,points=count,weights=List(8){(6..15).random()})
+}
+
 private val flags=run {
     fun flag(country:String,a:Int,b:Int,c:Int,w:Int=12,h:Int=12,z:Int=12)=
         Look(country,10,74,listOf(a,a,a,b,b,c,c,c),weights=listOf(w/3,w/3,w/3,h/2,h/2,z/3,z/3,z/3))
@@ -1888,7 +2009,7 @@ private fun LookRibbon(l:Look,clock:LongState,modifier:Modifier){
                 }
             }
             val drop=if(mode in 95..98)(0..5).firstNotNullOfOrNull{j->rain(mode,i*6+j,phase%600,l.points,pal,true).takeUnless{it==254}}?:254 else -1
-            val spiral=if(mode in 43..90)spiralPixel(mode,phase,600,i*6,true,pal,mix) else -1
+            val spiral=if(mode in 43..90)flowSpiral(mode,phase,600,i*6,true,pal,mix,l.multi,l.points) else -1
             val alpha=when(mode){
                 in 95..98->if(drop==254).11f else 1f
                 in 43..90->if(spiral==254).12f else 1f
@@ -1955,9 +2076,11 @@ private fun LookSheet(title:String,options:List<Look>,clock:LongState,state:andr
             item{
                 Row(verticalAlignment=Alignment.CenterVertically){
                     if(editing)IconButton({editing=false;draft=options[selected]}){Icon(Icons.Rounded.ArrowBack,"Volver")}
-                    Text(if(editing)"Personalizar" else title,Modifier.weight(1f),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.SemiBold)
+                    Text(if(editing)"Personalizar" else title,Modifier.weight(1f),maxLines=2,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.SemiBold)
                     if(!raw && !mic && draft.mode !in listOf(9,42))IconButton({confirm=true},enabled=allReady && settled){Icon(Icons.Rounded.SaveAlt,"Guardar sin móvil")}
-                    if(!mic && !editing)TextButton({toMusic(draft)},enabled=available){Text("Música")}
+                    if(!raw && !mic && !editing && draft.mode !in 39..41 && title!="Banderas"){
+                        IconButton({draft=remix(options[selected]);if(allReady)play(draft)}){Icon(Icons.Rounded.Casino,"Combinar al azar")}
+                    }
                     IconButton(close){Icon(Icons.Rounded.Close,"Cerrar")}
                 }
                 Surface(color=Color(0xff121e32),shape=RoundedCornerShape(24.dp)){
@@ -1980,6 +2103,7 @@ private fun LookSheet(title:String,options:List<Look>,clock:LongState,state:andr
                     else FilledTonalButton({save(draft.copy(title=name.trim()))},Modifier.weight(1.25f),enabled=name.isNotBlank()){Text("Guardar copia")}
                 }
             }
+            if(!mic && !editing)item{TextButton({toMusic(draft)},enabled=available){Text("Música")}}
             if(raw)item{
                 if(!editing && options[selected].colors.isNotEmpty()){
                     Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
@@ -2001,7 +2125,7 @@ private fun LookSheet(title:String,options:List<Look>,clock:LongState,state:andr
             if(editing && !mic && draft.mode !in 43..90 && draft.colors.any{it in 0..179 || it==255})item{
                 FilledTonalButton({
                     val palette=draft.colors.filter{it in 0..179 || it==255}
-                    draft=draft.copy(mode=46,colors=List(8){palette[it%palette.size]},rate=maxOf(75,draft.rate))
+                    draft=draft.copy(mode=46,multi=true,points=1,colors=List(8){palette[it%palette.size]},rate=maxOf(75,draft.rate))
                     slot=0;name="";editing=true
                 },Modifier.fillMaxWidth()){Text("Crear espiral con estos colores")}
             }
@@ -2024,7 +2148,7 @@ private fun LookSheet(title:String,options:List<Look>,clock:LongState,state:andr
                         },{Text(label)},Modifier.weight(1f))
                     }
                 }
-                Text(when(style){0->"Se enciende y se apaga en el mismo sentido";1->"Se enciende y vuelve por el mismo camino";2,3->"Dos frentes de luz";4->"Una estela de ida y vuelta";else->"Tres ondas de ida y vuelta"},style=MaterialTheme.typography.bodySmall)
+                if(!draft.multi)Text(when(style){0->"Se enciende y se apaga en el mismo sentido";1->"Se enciende y vuelve por el mismo camino";2,3->"Dos frentes de luz";4->"Una estela de ida y vuelta";else->"Tres ondas de ida y vuelta"},style=MaterialTheme.typography.bodySmall)
             }
             if(editing && draft.mode in 43..90)item{
                 val k=draft.mode-43
@@ -2040,6 +2164,9 @@ private fun LookSheet(title:String,options:List<Look>,clock:LongState,state:andr
                 }
                 optionsFor("Desde",listOf("Base","Punta"),k%2){choose(k-k%2+it)}
                 optionsFor("Recorrido",listOf("Llenar","Regresar","Unir","Abrir","Cometa","Tres ondas"),k/2%6){choose(k/12*12+it*2+k%2)}
+                optionsFor("Degradado",listOf("Original","Seda","Aurora","Contrario","Doble","Seda continua","Aurora continua","Doble continua","Marea continua"),if(draft.multi)draft.points else 0){
+                    draft=draft.copy(multi=it>0,points=maxOf(1,it))
+                }
                 optionsFor("Ritmo",listOf("Fijo","Acelerar","Frenar","Pulsante"),k/12){choose(it*12+k%12)}
             }
             if(level<5 && (draft.mode in 1..4 || draft.mode in 20..24))item{
@@ -2169,4 +2296,30 @@ private fun LookSheet(title:String,options:List<Look>,clock:LongState,state:andr
         }
     }
 }
+}
+
+class LightPlayback:android.app.Service(){
+    companion object{
+        internal var owner=java.lang.ref.WeakReference<MainActivity>(null)
+    }
+    override fun onBind(intent:android.content.Intent?):android.os.IBinder?=null
+    override fun onStartCommand(intent:android.content.Intent?,flags:Int,startId:Int):Int{
+        if(intent?.action=="stop"){
+            owner.get()?.stopActive()
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        val manager=getSystemService(android.app.NotificationManager::class.java)
+        manager.createNotificationChannel(android.app.NotificationChannel("lights","Efectos en vivo",android.app.NotificationManager.IMPORTANCE_LOW))
+        val open=android.app.PendingIntent.getActivity(this,91,android.content.Intent(this,MainActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP),android.app.PendingIntent.FLAG_IMMUTABLE)
+        val stop=android.app.PendingIntent.getService(this,92,android.content.Intent(this,LightPlayback::class.java).setAction("stop"),android.app.PendingIntent.FLAG_IMMUTABLE)
+        val notification=android.app.Notification.Builder(this,"lights")
+            .setSmallIcon(android.R.drawable.ic_media_play)
+            .setContentTitle("Fairy Expand").setContentText("Efecto en vivo")
+            .setContentIntent(open).setOngoing(true).setOnlyAlertOnce(true)
+            .addAction(android.app.Notification.Action.Builder(null as android.graphics.drawable.Icon?,"Detener",stop).build()).build()
+        startForeground(91,notification)
+        if(owner.get()==null)stopSelf()
+        return START_NOT_STICKY
+    }
 }

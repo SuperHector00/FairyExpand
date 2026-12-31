@@ -89,7 +89,7 @@ internal class LivePaint(private val activity:android.content.Context,private va
         }
         in 43..90->{
             loadPalette()
-            IntArray(600){254}.also{out->path.ids.forEachIndexed{i,id->out[id]=spiralPixel(mode,phase,path.ids.size,i,baseFirst,colors,mix)}}
+            IntArray(600){254}.also{out->path.ids.forEachIndexed{i,id->out[id]=flowSpiral(mode,phase,path.ids.size,i,baseFirst,colors,mix,wide,points)}}
         }
         8->IntArray(600){254}.also{out->
             val h=if(phase<path.ids.size)phase else 2*path.ids.size-phase-2
@@ -330,7 +330,7 @@ internal class LivePaint(private val activity:android.content.Context,private va
                         waiting=false
                         pump()
                     }
-                },pause)
+                },if((activity as? MainActivity)?.background==true)maxOf(pause,34L-elapsed) else pause)
                 return
             }
             if(mode==210){close("Lectura finalizada");return}

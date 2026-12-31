@@ -14,7 +14,7 @@ internal fun offlineFrames(mode:Int,palette:List<Int>,weights:List<Int>,points:I
             val t=(2*k+1)*n/8
             val h=if(t<n)t else 2*n-2-t
             path.ids.forEachIndexed{i,id->
-                out[600*k+id]=if(mode!=8)spiralPixel(mode,t,n,i,baseFirst,p,mix)
+                out[600*k+id]=if(mode!=8)flowSpiral(mode,t,n,i,baseFirst,p,mix,multi,points)
                     else if((if(baseFirst)n-1-i else i)<=h)ink else 254
             }
             continue

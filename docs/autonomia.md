@@ -30,3 +30,7 @@ Se usaron tres tiras de 200 LED, dos M2 y una RSL8. Se observó una cara del ár
 Al consultar el primer banco de temporizadores de los tres controladores, dos devolvieron cuatro entradas desactivadas y el tercero devolvió posiciones vacías. No se modificaron durante la prueba. Se probaron 2.880 combinaciones de codificación y lectura en software. Falta verificar el encendido y apagado físico con el teléfono fuera de alcance.
 
 La prueba de espiral con la versión 0.20.0 registró ciclos de luminosidad de unos 2,4 segundos en el centro y la base después de forzar el cierre. La cobertura de la cámara no permitió certificar cada unión. La versión 0.22.0 mantiene el generador de secuencias y cambia la interfaz de envío.
+
+## Segundo plano en 0.23.0
+
+En un OPPO, al volver a Inicio con Aurora en espiral activa, los registros de la aplicación mostraron la ida, la vuelta y el comienzo del ciclo siguiente. El teléfono permaneció cerca. Esta prueba verifica el envío desde Android. Queda por comprobar visualmente la continuidad entre tiras y medir el consumo con la pantalla bloqueada.
