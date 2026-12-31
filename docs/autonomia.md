@@ -1,8 +1,8 @@
 # Qué sigue funcionando al alejarse
 
-**Efectos** calcula cada cambio en Android. Si se corta la conexión, puede quedar la última imagen. Para guardar un recorrido, activa **Luces → Guardar al reproducir** y reproduce una variante antes de alejarte. Se sustituye el dibujo DIY. El teléfono prepara ocho imágenes de 600 posiciones y envía ocho fragmentos de 200 a cada controlador. Las escenas nativas siguen disponibles.
+**Efectos** calcula cada cambio en Android. Si se corta la conexión, puede quedar la última imagen. Para guardar un recorrido, abre una variante y confirma el guardado con el icono de descarga antes de alejarte. Se sustituye el dibujo DIY. El teléfono prepara ocho imágenes de 600 posiciones y envía ocho fragmentos de 200 a cada controlador. Las escenas nativas siguen disponibles.
 
-**Efectos → Banderas** ofrece 13 combinaciones de colores. Son franjas sin escudos. Pulsa **Dejar franjas fijas** para enviar un dibujo o activa **Luces → Guardar al reproducir** y pulsa **Iniciar** para usar el ciclo de ocho pasos.
+**Efectos → Banderas** ofrece 13 combinaciones de colores. Son franjas sin escudos. Pulsa **Dejar franjas fijas** para enviar un dibujo o confirma el icono de descarga para usar el ciclo de ocho pasos.
 
 ## Cómo corregir un desfase repetible
 
@@ -29,4 +29,4 @@ Se usaron tres tiras de 200 LED, dos M2 y una RSL8. Se observó una cara del ár
 
 Al consultar el primer banco de temporizadores de los tres controladores, dos devolvieron cuatro entradas desactivadas y el tercero devolvió posiciones vacías. No se modificaron durante la prueba. Se probaron 2.880 combinaciones de codificación y lectura en software. Falta verificar el encendido y apagado físico con el teléfono fuera de alcance.
 
-La prueba de espiral con la versión 0.20.0 registró ciclos de luminosidad de unos 2,4 segundos en el centro y la base después de forzar el cierre. La cobertura de la cámara no permitió certificar cada unión. La versión 0.21.0 mantiene el generador de secuencias y cambia la interfaz de envío.
+La prueba de espiral con la versión 0.20.0 registró ciclos de luminosidad de unos 2,4 segundos en el centro y la base después de forzar el cierre. La cobertura de la cámara no permitió certificar cada unión. La versión 0.22.0 mantiene el generador de secuencias y cambia la interfaz de envío.

@@ -2,7 +2,7 @@
 
 **Tres tiras de 200 LED. Un recorrido de 600 luces.** Una app Android independiente para montar un árbol con controladores Hello Fairy de dos generaciones, pintar cada LED y diseñar efectos que atraviesan las uniones.
 
-[**Descargar el APK firmado**](https://github.com/SuperHector00/FairyExpand/releases/latest/download/FairyExpand-0.21.0-public.apk) · [Versiones](https://github.com/SuperHector00/FairyExpand/releases) · [Reportar un problema](https://github.com/SuperHector00/FairyExpand/issues)
+[**Descargar el APK firmado**](https://github.com/SuperHector00/FairyExpand/releases/latest/download/FairyExpand-0.22.0-public.apk) · [Versiones](https://github.com/SuperHector00/FairyExpand/releases) · [Reportar un problema](https://github.com/SuperHector00/FairyExpand/issues)
 
 ![Ejemplos de las paletas y recorridos de Fairy Expand](docs/modos.svg)
 
@@ -28,18 +28,21 @@ Para copiar un montaje, usa **Luces → Exportar**, pasa el JSON por privado y e
 ## Qué probar primero
 
 <p align="center">
-  <img src="docs/ondas.png" alt="Auroras, lluvia y seda viva" width="36%">
+  <img src="docs/banderas.png" alt="Reproducción directa" width="36%">
+  <img src="docs/sin-movil.png" alt="Confirmación de guardado" width="36%">
 </p>
 
 **Efectos → Banderas** ofrece 13 paletas. Elige un país y deja las franjas fijas o guarda el movimiento en los tres controladores. Se representan los colores, sin escudos ni emblemas.
 
 **Efectos → Clásicos** reúne las 80 escenas del controlador. La bombilla identifica las escenas que se reproducen sin móvil. Elige una tarjeta y espera la respuesta antes de cerrar la app. El botón **Recuperar escena nativa** reenvía la última escena que las tres tiras confirmaron. Si la versión con colores ajustados se ve extraña, prueba **Solo escena** para omitir la segunda escritura de la paleta.
 
-**Efectos** reúne las tarjetas habituales. Toca una tarjeta para explorar sin cambiar las luces. El botón de reproducción aplica el efecto. Si activas **Luces → Guardar al reproducir**, al reproducir un efecto compatible la app envía su versión de ocho pasos a las tres tiras. El ajuste se recuerda. Espera la lectura de las tres antes de salir. Se sustituye el dibujo DIY. Desactiva el interruptor para recuperar el movimiento completo en directo.
+**Efectos** reproduce al tocar una tarjeta o variante. El botón ▶ reproduce sin abrir los ajustes. Para conservar una animación compatible al alejarte, pulsa el icono de descarga, confirma y espera a que terminen los ocho pasos. Se sustituye el dibujo de las tres tiras.
+
+**Más (⋯)** contiene Espacio, Ruleta, Mapa y Audio. Los controles de color y animación usan el tema expresivo de Material 3.
 
 **Luces → Horario diario** permite consultar y programar encendido y apagado en las tres tiras. Las horas iniciales son 17:00 y 00:00. El botón Leer consulta cuántas coinciden con esas horas. Programar sincroniza el reloj y solicita repetición diaria. No se activa al instalar. El controlador debe permanecer alimentado y admitir temporizadores compatibles. Programar usa las posiciones 2 y 3 del primer banco y sustituye sus horas inactivas. Si detecta horarios activos ajenos en ese banco, se detiene. El segundo banco no se consulta. Comprueba el resultado tras el envío y vuelve a leer después de un corte de corriente. La ejecución a la hora prevista queda pendiente de validación física.
 
-El teléfono calcula ocho imágenes de todo el recorrido, omite los puentes configurados y envía a cada controlador solo su tramo orientado. Cada tira repite su parte por separado. El movimiento avanza a saltos, los pulsos se aproximan variando la cantidad de LED encendidos y puede haber desfase. Para tener todos los pasos y un reloj común, desactiva el guardado automático. [Pruebas y límites](docs/autonomia.md).
+El teléfono calcula ocho imágenes de todo el recorrido, omite los puentes configurados y envía a cada controlador solo su tramo orientado. Cada tira repite su parte por separado. El movimiento avanza a saltos, los pulsos se aproximan variando la cantidad de LED encendidos y puede haber desfase. Para tener todos los pasos y un reloj común, mantén la reproducción en directo. [Pruebas y límites](docs/autonomia.md).
 
 **Conexión.** Las escenas con paleta empiezan con el brillo seleccionado. Si se interrumpe una conexión al enviar una escena, se intenta una vez más. Si falta una respuesta de posición, revisa el orden en Luces.
 

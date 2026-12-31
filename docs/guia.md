@@ -1,12 +1,14 @@
-# Fairy Expand 0.21.0
+# Fairy Expand 0.22.0
 
 **Efectos → Clásicos** reúne las 80 escenas del controlador. La bombilla identifica las escenas que se reproducen sin móvil. Elige una tarjeta y espera la respuesta antes de cerrar la app. El botón **Recuperar escena nativa** reenvía la última escena que las tres tiras confirmaron. Si la versión con colores ajustados se ve extraña, prueba **Solo escena** para omitir la segunda escritura de la paleta.
 
-**Efectos** reúne las tarjetas habituales. Toca una tarjeta para explorar sin cambiar las luces. El botón de reproducción aplica el efecto. Si activas **Luces → Guardar al reproducir**, al reproducir un efecto compatible la app envía su versión de ocho pasos a las tres tiras. El ajuste se recuerda. Espera la lectura de las tres antes de salir. Se sustituye el dibujo DIY. Desactiva el interruptor para recuperar el movimiento completo en directo.
+**Efectos** reproduce al tocar una tarjeta o variante. El botón ▶ reproduce sin abrir los ajustes. Para conservar una animación compatible al alejarte, pulsa el icono de descarga, confirma y espera a que terminen los ocho pasos. Se sustituye el dibujo de las tres tiras.
+
+**Más (⋯)** contiene Espacio, Ruleta, Mapa y Audio. Los controles de color y animación usan el tema expresivo de Material 3.
 
 **Luces → Horario diario** permite consultar y programar encendido y apagado en las tres tiras. Las horas iniciales son 17:00 y 00:00. El botón Leer consulta cuántas coinciden con esas horas. Programar sincroniza el reloj y solicita repetición diaria. No se activa al instalar. El controlador debe permanecer alimentado y admitir temporizadores compatibles. Programar usa las posiciones 2 y 3 del primer banco y sustituye sus horas inactivas. Si detecta horarios activos ajenos en ese banco, se detiene. El segundo banco no se consulta. Comprueba el resultado tras el envío y vuelve a leer después de un corte de corriente. La ejecución a la hora prevista queda pendiente de validación física.
 
-El teléfono calcula ocho imágenes de todo el recorrido, omite los puentes configurados y envía a cada controlador solo su tramo orientado. Cada tira repite su parte por separado. El movimiento avanza a saltos, los pulsos se aproximan variando la cantidad de LED encendidos y puede haber desfase. Para tener todos los pasos y un reloj común, desactiva el guardado automático. [Pruebas y límites](autonomia.md).
+El teléfono calcula ocho imágenes de todo el recorrido, omite los puentes configurados y envía a cada controlador solo su tramo orientado. Cada tira repite su parte por separado. El movimiento avanza a saltos, los pulsos se aproximan variando la cantidad de LED encendidos y puede haber desfase. Para tener todos los pasos y un reloj común, mantén la reproducción en directo. [Pruebas y límites](autonomia.md).
 
 **Efectos → Banderas** permite elegir entre 13 paletas, dejar franjas fijas o guardar el movimiento. Para corregir un desfase estable, usa **Luces → Ajustes avanzados → Desfase sin móvil** y pulsa **Reenviar con ajustes**.
 
