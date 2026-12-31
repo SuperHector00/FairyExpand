@@ -35,7 +35,7 @@ internal class Group(private val activity:MainActivity, private val nodes:List<L
         return true
     }
     private val audit=extra.firstOrNull()==600
-    private val drawing=extra.size==601 && extra.first()==500
+    private val drawing=extra.size==601 && extra.first() in listOf(500,503,504,506)
     private fun colors():IntArray {
         if(audit)return scenePalette(scene)
         if(extra.firstOrNull()==700)return extra.drop(1).toIntArray()
@@ -46,7 +46,8 @@ internal class Group(private val activity:MainActivity, private val nodes:List<L
         val prefs=activity.getSharedPreferences("studio",0)
         nodes.map { node ->
             val index=nodes.indexOf(node)
-            mappedPicture(index*200,brightness,extra.copyOfRange(1,601),prefs.getBoolean("reverse"+node.name.takeLast(4),false),if(node.name.endsWith("RSL8"))prefs.getInt("trim",0) else 0)
+            val motion=extra.first()-500
+            mappedPicture(index*200,brightness,extra.copyOfRange(1,601),prefs.getBoolean("reverse"+node.name.takeLast(4),false),if(node.name.endsWith("RSL8"))prefs.getInt("trim",0) else 0,motion,if(motion==0)35 else speed)
         }
     }
     private val replies=mutableSetOf<Int>()
@@ -90,7 +91,7 @@ internal class Group(private val activity:MainActivity, private val nodes:List<L
     @Suppress("DEPRECATION")
     private fun send(n:Int){
         if(closed)return
-        if(n==26)return stop(nodes.indices.joinToString(" · "){nodes[it].name.takeLast(4)+" "+(states[it]?.toString()?:"sin lectura")})
+        if(n==26)return stop("DIY · lectura "+states.size+"/"+nodes.size+" · "+nodes.indices.joinToString(" · "){nodes[it].name.takeLast(4)+" "+(states[it]?.toString()?:"sin lectura")})
         if(n==5){
             val missing=nodes.indices.filterNot{it in echo}.joinToString {nodes[it].name.takeLast(4)}
             val count=states.values.count{it==scene}

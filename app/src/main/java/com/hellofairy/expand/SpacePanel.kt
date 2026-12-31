@@ -35,6 +35,11 @@ internal val spaceNames=listOf("Abanico","Carrusel","Faro","Cascada","Doble hél
     var chip by remember{mutableStateOf(prefs.getBoolean("chip",true))}
     val ask=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){camera=it;if(!it)map.result="Permite la cámara para escanear."}
     val notify=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){}
+    val pickAudio=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->
+        if(uri!=null && uri.scheme=="content"){
+            ctx.startForegroundService(Intent(ctx,Carols::class.java).setData(uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+        }
+    }
     fun audio(track:Int=-1){
         if(android.os.Build.VERSION.SDK_INT>=33 && ctx.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED)notify.launch(android.Manifest.permission.POST_NOTIFICATIONS)
         ctx.startForegroundService(Intent(ctx,Carols::class.java).putExtra("track",track))
@@ -127,12 +132,15 @@ internal val spaceNames=listOf("Abanico","Carrusel","Faro","Cascada","Doble hél
                             Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
                                 listOf("Serie clásica","Caja musical").forEachIndexed{i,label->FilterChip(chip==(i==0),{
                                     chip=i==0;prefs.edit().putBoolean("chip",chip).apply()
-                                    if(SoundState.playing>=0)audio(SoundState.playing)
+                                    if(SoundState.playing in songs.indices)audio(SoundState.playing)
                                 },{Text(label)})}
                             }
                             if(SoundState.error.isNotBlank())Text(SoundState.error)
                             Button({audio()},Modifier.fillMaxWidth()){Text(if(SoundState.playing<0)"Reproducir al azar" else "Siguiente")}
                             if(SoundState.playing>=0)OutlinedButton({ctx.stopService(Intent(ctx,Carols::class.java))},Modifier.fillMaxWidth()){Text("Detener audio")}
+                            OutlinedButton({pickAudio.launch(arrayOf("audio/*","video/mp4"))},Modifier.fillMaxWidth()){
+                                Text(if(SoundState.playing==songs.size)"♫ Mi audio · cambiar archivo" else "Repetir un archivo del teléfono")
+                            }
                             songs.forEachIndexed{i,s->TextButton({audio(i)}){Text(if(SoundState.playing==i)"♫  $s" else s)}}
                         }
                     }

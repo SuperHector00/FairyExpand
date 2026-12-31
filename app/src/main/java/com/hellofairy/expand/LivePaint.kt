@@ -5,7 +5,7 @@ import android.os.*
 import java.util.UUID
 
 @android.annotation.SuppressLint("MissingPermission")
-internal class LivePaint(private val activity:MainActivity,private val nodes:List<LightNode>,private val level:Int,private val report:(String)->Unit){
+internal class LivePaint(private val activity:android.content.Context,private val nodes:List<LightNode>,private val level:Int,private val report:(String)->Unit){
     private val main=Handler(Looper.getMainLooper())
     private val prefs=activity.getSharedPreferences("studio",0)
     private val service=UUID.fromString("49535343-fe7d-4ae5-8fa9-9fafd205e455")
@@ -63,6 +63,7 @@ internal class LivePaint(private val activity:MainActivity,private val nodes:Lis
     }
     private var mode=5
     private var ink=0
+    private var wide=prefs.getBoolean("varied",false)
     private var points=prefs.getInt("points",1).coerceIn(1,8)
     private val subscribed=mutableSetOf<BluetoothGatt>()
     private val states=mutableMapOf<Int,Int>()
@@ -90,7 +91,10 @@ internal class LivePaint(private val activity:MainActivity,private val nodes:Lis
             loadPalette()
             IntArray(600){254}.also{out->path.ids.forEachIndexed{i,id->out[id]=spiralPixel(mode,phase,path.ids.size,i,baseFirst,colors,mix)}}
         }
-        8->path.fill(phase,ink)
+        8->IntArray(600){254}.also{out->
+            val h=if(phase<path.ids.size)phase else 2*path.ids.size-phase-2
+            for(j in 0..h)out[path.ids[if(baseFirst)path.ids.lastIndex-j else j]]=ink
+        }
         9->IntArray(600){if(it==path.seam(phase))255 else 254}
         42->guideFrame(path,prefs.getBoolean("baseFirst",true),prefs.getInt("wraps",16).coerceIn(6,28),prefs.getBoolean("leftHand",false))
         else->path.map(rawFrame(),mode in 6..7 || mode==18 || mode in 34..36 || mode in 95..98)
@@ -104,7 +108,7 @@ internal class LivePaint(private val activity:MainActivity,private val nodes:Lis
         if(mode in 6..9 || mode==18)return motionFrame(mode,phase,ink,points)
         loadPalette()
         if(mode in 95..98)return IntArray(600){rain(mode,it,phase,points,colors,baseFirst)}
-        if(mode==99 || mode==29)return IntArray(600){livingSilk(it,if(mode==99)-phase else phase,points,colors,mix)}
+        if(mode==99 || mode==29)return IntArray(600){if(wide)tide(it,if(mode==99)-phase else phase,points,colors,mix) else livingSilk(it,if(mode==99)-phase else phase,points,colors,mix)}
         if(mode in 37..38)return IntArray(600){sparkle(mode,it,phase,points,colors)}
         return IntArray(600){mixedCode(mode,it,phase,colors,mix)}
     }
@@ -113,6 +117,7 @@ internal class LivePaint(private val activity:MainActivity,private val nodes:Lis
     private var frameStart=0L
     val sentPhase=androidx.compose.runtime.mutableIntStateOf(-1)
     fun adjust(rate:Int,color:Int){
+        wide=prefs.getBoolean("varied",false)
         points=prefs.getInt("points",1).coerceIn(1,8)
         ink=color/2
         changeSpeed(rate)
@@ -225,7 +230,7 @@ internal class LivePaint(private val activity:MainActivity,private val nodes:Lis
             }
         }
         val frames=mutableMapOf<Int,ByteArray>()
-        waitMs=if(filling)12L else 20L
+        waitMs=when{mode==29 || mode==99 || mode==19 || mode in 10..17 || mode in 30..33->9L;filling->12L;else->20L}
         if(init.isNotEmpty()){
             val (packets,delay)=init.removeFirst()
             waitMs=delay
@@ -304,6 +309,7 @@ internal class LivePaint(private val activity:MainActivity,private val nodes:Lis
                 val elapsed=SystemClock.uptimeMillis()-frameStart
                 val pause=when{
                     mode==9 -> 310L
+                    mode==29 || mode==99 || mode==19 || mode in 10..17 || mode in 30..33 -> (12L+(100-rate)*(100-rate)/26L-elapsed).coerceAtLeast(1L)
                     filling -> (5L+(100-rate)*(100-rate)/22L-elapsed).coerceAtLeast(1L)
                     mode in 37..38 -> (255-2*rate).toLong()
                     paced -> (265L-2*rate-elapsed).coerceAtLeast(1L)
@@ -315,7 +321,11 @@ internal class LivePaint(private val activity:MainActivity,private val nodes:Lis
                 main.postDelayed({
                     if(!closed){
                         frameStart=SystemClock.uptimeMillis()
-                        phase=if(filling)path.next(phase,rate) else advance(mode,phase)
+                        phase=when{
+                            filling->path.next(phase,rate)
+                            mode==29 || mode==99->(phase+if(rate>=88)3 else if(rate>=60)2 else 1)%600
+                            else->advance(mode,phase)
+                        }
                         desired=nextFrame()
                         waiting=false
                         pump()

@@ -707,7 +707,7 @@ private fun FairyScreen(
     val pointHue=remember{prefs.getInt("pointHue",180)}
     var pulseHue by remember{mutableIntStateOf(prefs.getInt("pulseHue",180))}
     var music by remember{mutableIntStateOf(-1)}
-    var section by remember {mutableIntStateOf(0)}
+    var section by remember {mutableIntStateOf(4)}
     var layout by remember {mutableIntStateOf(prefs.getInt("layout",0))}
     var tools by remember {mutableStateOf(false)}
     var paused by remember {mutableStateOf(false)}
@@ -868,11 +868,11 @@ private fun FairyScreen(
     Column(Modifier.fillMaxSize()){
     if(page==0){
         Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
-            listOf(0,3,1).forEach{i->
+            listOf(4,0,3,1).forEach{i->
                 val active=section==i
                 Surface({section=i;scope.launch{sceneScroll.scrollToItem(0)}},shape=CircleShape,color=if(active)MaterialTheme.colorScheme.secondaryContainer else Color.Transparent){
                     if(i==1)Icon(if(active)Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,"Guardados",Modifier.padding(10.dp).size(20.dp))
-                    else Text(if(i==0)"Efectos" else "Por color",Modifier.padding(horizontal=11.dp,vertical=11.dp),style=MaterialTheme.typography.labelLarge)
+                    else Text(when(i){4->"Sin móvil";0->"En vivo";else->"Color"},Modifier.padding(horizontal=8.dp,vertical=11.dp),style=MaterialTheme.typography.labelLarge)
                 }
             }
         }
@@ -889,6 +889,44 @@ private fun FairyScreen(
 
         if((page==3 && tools) || status.startsWith("Activa Bluetooth") || status.contains("Error") || status.contains("agotado") || status.contains("No se pudo"))item{StatusCard(status,!ready)}
         if(!available && !scanning && page!=3 && page!=2)item{TextButton({navigate(3)}){Text("Revisar conexión")}}
+        if(page==0 && section==4){
+            val free=ready && pending==null && available
+            item{
+                Text(if(playing && pending==null)"Efecto en vivo activo. Elige una escena para poder alejarte."
+                    else if(!ready || pending!=null)"Espera aquí hasta que termine el envío."
+                    else if(status.startsWith("Escena ") && status.contains("confirmada"))"Escena leída en las luces · ya puedes salir"
+                    else "El controlador reproduce la escena sin el teléfono.", style=MaterialTheme.typography.bodyMedium)
+                if(status.contains("sin lectura") || status.startsWith("DIY") || status.contains("interrumpido")) Text(status)
+            }
+            item{Text("Escenas de las luces",style=MaterialTheme.typography.titleLarge)}
+            listOf(1,19,41,31,61,38,55,42).forEachIndexed{i,id->item(key="auto$id"){
+                val l=original(id)
+                val options=listOf(l,l.copy(title="Lento",rate=18),l.copy(title="Rápido",rate=94))
+                LookCard(l.title,3,l,clock,i,free,{launchLook(l)}){if(free)openLooks(l.title,options)}
+            }}
+            item{
+                Text("Movimiento por tira",style=MaterialTheme.typography.titleLarge)
+                Text("Reemplaza el dibujo de cada tira. Los ciclos se repiten cada 200 LED y pueden desfasarse.",style=MaterialTheme.typography.bodySmall)
+            }
+            listOf("Arcoíris viajero","Arcoíris inverso","Doble arcoíris","Cinco cometas","Oleaje azul","Respiración polar").forEachIndexed{k,label->item(key="loop$k"){
+                FilledTonalButton({
+                    deferredLook=null
+                    runningLook=null
+                    music=-1
+                    val pattern=IntArray(600){j->
+                        val x=j%200
+                        when(k){
+                            2->x*360/200%180
+                            3->if(x%40<5)255 else 254
+                            4,5->90+kotlin.math.abs(50-x%100)
+                            else->x*180/200
+                        }
+                    }
+                    send("Todas",intArrayOf(501,1,level,if(k==3)85 else 55,0,when(k){1->503;5->506;else->504})+pattern)
+                },Modifier.fillMaxWidth(),enabled=lights.size==3 && ready && pending==null){Text(label)}
+            }}
+        }
+        if(page==0 && section==0)item{Text("Las animaciones personalizadas requieren la app abierta.",style=MaterialTheme.typography.bodySmall)}
         if(page==0 && section==0 && !playing && (runningLook?.mode?:0) in 101..180)item{
             FilledTonalButton({paused=!paused;command(intArrayOf(17,if(paused)1 else 0))},Modifier.fillMaxWidth(),enabled=available){
                 Icon(if(paused)Icons.Rounded.PlayArrow else Icons.Rounded.Pause,null)
@@ -911,8 +949,8 @@ private fun FairyScreen(
             val pearl=List(8){255}
             val choices=listOf(
                 "Espirales" to listOf(
-                    Look("Arcoíris progresivo",43,90,bands),
-                    Look("Arcoíris de regreso",46,88,bands),
+                    Look("Punta · ida y vuelta",46,90,bands),
+                    Look("Arcoíris progresivo",44,90,bands),
                     Look("Aurora de jade",45,85,listOf(56,73,90,108,127,112,89,68)),
                     Look("Doble arcoíris",55,97,listOf(0,35,85,135,0,35,85,135)),
                     Look("Arcoíris pulsante",79,97,bands),
@@ -920,7 +958,7 @@ private fun FairyScreen(
                     Look("Bruma de luna",52,72,listOf(120,108,95,255,100,110,125,140)),
                     Look("Seda de coral",52,83,listOf(170,0,8,18,30,18,8,0)),
                     Look("Boreal",51,65,listOf(75,85,90,105,115,130,140,150)),
-                    Look("Aurora ascendente",43,90,sky),
+                    Look("Aurora descendente",46,90,sky),
                     Look("Lluvia de seda",44,92,bands),
                     Look("Fuego acelerado",55,98,fire),
                     Look("Marea de regreso",45,85,sky),
@@ -932,6 +970,17 @@ private fun FairyScreen(
                     Look("Tres pulsos",89,100,sky),
                     Look("Atardecer lento",70,88,fire),
                     Look("Despegue",63,100,bands)),
+                "Ondas continuas" to listOf(
+                    Look("Arcoíris viajero",29,98,bands,true,1),
+                    Look("Oleaje de regreso",99,94,bands,true,2),
+                    Look("Espejo boreal",29,95,sky,true,3),
+                    Look("Corrientes opuestas",29,96,bands,true,4),
+                    Look("Doble ola",99,98,bands,true,5),
+                    Look("Aurora ondulante",29,96,sky,true,6),
+                    Look("Carrera de colores",29,100,bands,true,7),
+                    Look("Cuatro mareas",99,90,bands,true,8),
+                    Look("Fuego y oro",29,96,fire,true,6),
+                    Look("Océano helado",99,88,ice,true,1)),
                 "Auroras" to listOf(
                     Look("Arcoíris ondulante",29,92,bands),
                     Look("Cortinas de jade",29,84,listOf(60,68,80,105,122,98,87,75),points=4),
@@ -967,11 +1016,11 @@ private fun FairyScreen(
                     Look("Órbita de cobre",99,87,fire,points=5),
                     Look("Trenza polar",99,80,ice,points=4),
                     Look("Jardín de jade",29,82,listOf(45,60,75,90,100,80,67,55))),
-                "Espiral clásica" to listOf(Look("Llenar y vaciar",8,75,listOf(90)),Look("Paseo",8,12,listOf(20)),Look("Amanecer",8,52,listOf(15)),Look("Rápida",8,86,listOf(150)),Look("Turbo",8,100,listOf(120))),
+                "Espiral clásica" to listOf(Look("Bajar y volver",8,75,listOf(90)),Look("Paseo",8,12,listOf(20)),Look("Amanecer",8,52,listOf(15)),Look("Rápida",8,86,listOf(150)),Look("Turbo",8,100,listOf(120))),
                 "Arcoíris" to listOf(Look("Giro de seda",19,64,bands),Look("Seda lenta",19,12,bands),Look("Seda veloz",19,98,bands),Look("Seda inversa",30,76,bands),Look("Ida y vuelta",31,82,bands),Look("Espejo",32,68,bands),Look("Tres vueltas",33,77,bands),original(19),original(1),Look("Doble hélice",19,70,listOf(0,45,90,135,0,45,90,135)),Look("Vuelta polar",19,56,listOf(90,105,120,135,150,120,105,90)),Look("Cielo de fuego",19,68,listOf(0,15,30,15,0,165,150,165)),Look("Ciclo cromático",25,45,listOf(0)),Look("Degradado lento",14,25,bands),Look("Degradado rápido",15,72,bands),Look("Sentido inverso",16,55,bands),Look("Regreso suave",17,30,bands),Look("Aurora",14,20,sky),Look("Atardecer",15,65,fire),Look("Neón",17,82,listOf(150,120,90,60,90,120,150,135))),
                 "Destellos" to listOf(stars("Noche azul",120,255,99,5,62),stars("Azul profundo",115,93,105,8,84),stars("Azul entre estrellas",120,110,130,6,72,true),stars("Nieve lenta",112,255,102,2,18),stars("Diamantes",122,255,94,8,96),stars("Cielo violeta",132,155,118,7,65),stars("Esmeraldas",64,89,76,6,55),stars("Oro y cobre",9,29,19,5,46),stars("Luciérnagas doradas",14,25,10,3,35,true),stars("Rosa eléctrico",151,255,166,6,79),stars("Confeti polar",115,150,86,8,70)),
                 "Pulso y parpadeo" to listOf(Look("Respirar",1,45,listOf(150)),Look("Parpadeo",20,70,listOf(0)),Look("Doble latido",21,63,listOf(0)),Look("Destello suave",22,60,listOf(30)),Look("Vela cálida",23,75,listOf(18)),Look("Marea",24,34,listOf(120)),Look("Vaivén de color",26,55,listOf(120)),Look("Respirar en arcoíris",27,65,listOf(0)),Look("Seis escalones",28,44,listOf(15))),
-                "Movimiento" to listOf(Look("Punto",6,55,listOf(pointHue/2)),Look("Contracorriente",34,77,listOf(90),points=3),Look("Rebote",35,92,listOf(15)),Look("Dúos viajeros",36,72,listOf(150),points=3),Look("Cinco de regreso",34,93,listOf(60),points=5),Look("Cinco en fila",18,79,listOf(0),points=5),Look("Dos puntos",6,62,listOf(15),points=2),Look("Cinco repartidos",6,78,listOf(0),points=5),Look("Constelación",6,84,listOf(120),points=8),Look("Estela",7,48,listOf(90)),Look("Cometas",7,76,listOf(150),points=3),Look("Luciérnagas",7,32,listOf(30),points=6),Look("Tres faros",6,45,listOf(30),points=3),Look("Estelas gemelas",7,68,listOf(120),points=2),Look("Llenar y vaciar",8,88,listOf(60))),
+                "Movimiento" to listOf(Look("Punto",6,55,listOf(pointHue/2)),Look("Contracorriente",34,77,listOf(90),points=3),Look("Rebote",35,92,listOf(15)),Look("Dúos viajeros",36,72,listOf(150),points=3),Look("Cinco de regreso",34,93,listOf(60),points=5),Look("Cinco en fila",18,79,listOf(0),points=5),Look("Dos puntos",6,62,listOf(15),points=2),Look("Cinco repartidos",6,78,listOf(0),points=5),Look("Constelación",6,84,listOf(120),points=8),Look("Estela",7,48,listOf(90)),Look("Cometas",7,76,listOf(150),points=3),Look("Luciérnagas",7,32,listOf(30),points=6),Look("Tres faros",6,45,listOf(30),points=3),Look("Estelas gemelas",7,68,listOf(120),points=2),Look("Bajar y volver",8,88,listOf(60))),
                 "Paisajes" to listOf(Look("Océano lunar",30,42,listOf(88,96,105,121,130,118,108,92)),Look("Cerezo",31,54,listOf(152,160,170,0,9,0,172,160)),Look("Bosque de menta",32,55,listOf(52,66,76,82,90,81,69,58)),Look("Solsticio",19,34,listOf(0,6,12,19,26,18,12,7)),Look("Vía láctea",33,80,listOf(110,127,144,160,140,116,96,102)),Look("Laguna",19,60,listOf(68,78,86,92,101,90,84,72))),
                 "Entre tiras" to listOf(Look("Ola",2,48,listOf(120)),Look("Alternar",3,55,listOf(0)),Look("Mezcla",4,60,listOf(150)),Look("Giro multicolor",0,55,emptyList()),Look("Ola multicolor",2,60,listOf(0),true),Look("Contraste",3,70,listOf(120),true),Look("Oleaje lento",2,14,listOf(94)),Look("Cambio de guardia",3,92,listOf(21)),Look("Carrusel",4,84,listOf(139),true)),
                 "Franjas de color" to listOf(Look("Ocho franjas",5,52,fire),Look("Arcoíris por bloques",10,60,bands),Look("Avance de 5",11,68,bands),Look("Regreso de 2",13,56,bands),Look("Regreso de 5",12,70,bands),Look("Aurora",5,40,sky),Look("Océano",10,48,sky),Look("Brasas",12,78,fire))
@@ -1716,12 +1765,12 @@ private fun LookRibbon(l:Look,clock:LongState,modifier:Modifier){
                 in 34..36->if((0..5).any{chase(mode,phase%motionLength(mode),i*6+it,l.points)})1f else .08f
                 6,18->if(delta==0)1f else .09f
                 7->if(delta<7)1f-delta*.12f else .09f
-                8->if((i<=phase%600/6)==(phase<600))1f else .09f
+                8->if(99-i<=(if(phase<600)phase else 1198-phase)/6)1f else .09f
                 else->sample?.let{.09f+.91f*it.value/1000f}?:1f
             }
             val code=when{
                 drop>=0->drop
-                mode==99 || mode==29->livingSilk(i*6,if(mode==99)-phase else phase,l.points,pal,mix)
+                mode==99 || mode==29->if(l.multi)tide(i*6,if(mode==99)-phase else phase,l.points,pal,mix) else livingSilk(i*6,if(mode==99)-phase else phase,l.points,pal,mix)
                 spiral>=0->spiral
                 star>=0->star
                 mode==5 || mode in 10..17 || mode==19 || mode in 29..33->mixedCode(mode,i*6,phase,pal,mix)
@@ -1798,12 +1847,17 @@ private fun LookSheet(title:String,options:List<Look>,clock:LongState,state:andr
             if(editing && !mic && draft.mode !in 43..90 && draft.colors.any{it in 0..179 || it==255})item{
                 FilledTonalButton({
                     val palette=draft.colors.filter{it in 0..179 || it==255}
-                    draft=draft.copy(mode=43,colors=List(8){palette[it%palette.size]},rate=maxOf(75,draft.rate))
+                    draft=draft.copy(mode=46,colors=List(8){palette[it%palette.size]},rate=maxOf(75,draft.rate))
                     slot=0;name="";editing=true
                 },Modifier.fillMaxWidth()){Text("Crear espiral con estos colores")}
             }
+            if(!editing && (draft.mode==29 || draft.mode==99))item{
+                Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                    listOf(29,99).forEach{m->FilterChip(draft.mode==m,{draft=draft.copy(mode=m);if(allReady)play(draft)},{Text(if(m==29)"Avance" else "Inverso")})}
+                }
+            }
             if(!editing && (draft.mode in 43..90 || draft.mode==8))item{
-                val code=if(draft.mode==8)0 else draft.mode-43
+                val code=if(draft.mode==8)3 else draft.mode-43
                 val style=code/2%6
                 val here=if(style in 2..3)style-2 else code%2
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){

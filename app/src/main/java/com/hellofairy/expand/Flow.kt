@@ -5,7 +5,7 @@ import android.os.*
 import java.util.UUID
 
 @android.annotation.SuppressLint("MissingPermission")
-internal class Flow(private val activity:MainActivity, val mode:Int,private var level:Int,private var speed:Int,private var color:Int,private val report:(String)->Unit) {
+internal class Flow(private val activity:android.content.Context, val mode:Int,private var level:Int,private var speed:Int,private var color:Int,private val report:(String)->Unit) {
     private val handler=Handler(Looper.getMainLooper())
     private val links=mutableListOf<BluetoothGatt>()
     private val writers=mutableMapOf<BluetoothGatt,BluetoothGattCharacteristic>()

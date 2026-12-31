@@ -1,6 +1,14 @@
-# Fairy Expand 0.16
+# Fairy Expand 0.17
 
-En Escenas, abre Espirales y elige Desde la base o Desde la punta. El primer arcoíris se va encendiendo y después se apaga en la misma dirección. El segundo regresa. Auroras y Seda viva mantienen el fondo encendido. Para cambiar el ritmo o la distribución de colores, entra en Editar.
+**Sin móvil** agrupa ocho escenas del controlador. Pulsa ▶ y espera la lectura antes de salir. La lectura identifica la escena, sin medir la luz emitida. No se requiere una conexión permanente para enviar estas escenas.
+
+**Movimiento por tira** ofrece seis patrones DIY con movimiento local según el [protocolo de las guirnaldas](https://github.com/nzrutman/hello_fairy_ble/blob/main/PROTOCOL_STRING.md#single-row-diy-patterns). Se reemplaza el último dibujo. La compatibilidad depende del controlador. Cada ciclo recorre 200 LED y puede perder fase respecto a las otras tiras. Pendiente de verificación visual.
+
+**En vivo** incluye diez ondas con fondo iluminado. La espiral inicial baja desde la punta y vuelve. Estas animaciones de 600 LED necesitan la app abierta porque las calcula el teléfono.
+
+**Audio** ofrece diez villancicos en dos timbres, con un tempo más alegre en Serie clásica. También puedes repetir el audio de un archivo local desde el selector de Android.
+
+En Escenas → En vivo, abre Espirales. La primera baja desde la punta y después regresa. Auroras y Seda viva mantienen el fondo encendido. Para cambiar el ritmo o la distribución de colores, entra en Editar.
 
 **Espacio** recorre las caras del pino según el mapa de LED. Sin mediciones usa la hélice estimada. Para identificar un lado, pulsa Ruleta y Mostrar el frente. El participante 1 se coloca ahí y los demás se reparten por igual hacia la derecha mirando al árbol. Detener libera el control del juego y permite cambiar la cantidad de personas o el sonido. El resultado selecciona un sector al azar, sin detectar personas. Los pitidos se programan cuando el teléfono termina de enviar cada cambio de sector. Las tiras pueden presentar retraso.
 

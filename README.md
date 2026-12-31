@@ -2,7 +2,7 @@
 
 **Tres tiras de 200 LED. Un recorrido de 600 luces.** Una app Android independiente para montar un árbol con controladores Hello Fairy de dos generaciones, pintar cada LED y diseñar efectos que atraviesan las uniones.
 
-[**Descargar el APK firmado**](https://github.com/SuperHector00/FairyExpand/releases/latest/download/FairyExpand-0.16.0-public.apk) · [Versiones](https://github.com/SuperHector00/FairyExpand/releases) · [Reportar un problema](https://github.com/SuperHector00/FairyExpand/issues)
+[**Descargar el APK firmado**](https://github.com/SuperHector00/FairyExpand/releases/latest/download/FairyExpand-0.17.0-public.apk) · [Versiones](https://github.com/SuperHector00/FairyExpand/releases) · [Reportar un problema](https://github.com/SuperHector00/FairyExpand/issues)
 
 ![Ejemplos de las paletas y recorridos de Fairy Expand](docs/modos.svg)
 
@@ -23,9 +23,20 @@ Para copiar un montaje, usa **Luces → Exportar**, pasa el JSON por privado y e
   <img src="docs/audio.png" alt="Villancicos en el teléfono" width="36%">
 </p>
 
-**Audio** incluye siete melodías de [partituras históricas](app/src/main/assets/SONIDOS.md) con dos timbres y reproducción aleatoria en segundo plano. La notificación permite detenerlas. El modo Música de las luces funciona por separado.
+**Audio** incluye diez melodías de [partituras históricas](app/src/main/assets/SONIDOS.md) con dos timbres y reproducción aleatoria en segundo plano. La notificación permite detenerlas. El modo Música de las luces funciona por separado.
 
 ## Qué probar primero
+
+<img src="docs/sin-movil.png" alt="Escenas de los controladores" width="36%">
+
+**Sin móvil** agrupa ocho escenas del controlador. Pulsa ▶ y espera la lectura antes de salir. La lectura identifica la escena, sin medir la luz emitida. No se requiere una conexión permanente para enviar estas escenas.
+
+**Movimiento por tira** ofrece seis patrones DIY con movimiento local según el [protocolo de las guirnaldas](https://github.com/nzrutman/hello_fairy_ble/blob/main/PROTOCOL_STRING.md#single-row-diy-patterns). Se reemplaza el último dibujo. La compatibilidad depende del controlador. Cada ciclo recorre 200 LED y puede perder fase respecto a las otras tiras. Pendiente de verificación visual.
+
+**En vivo** incluye diez ondas con fondo iluminado. La espiral inicial baja desde la punta y vuelve. Estas animaciones de 600 LED necesitan la app abierta porque las calcula el teléfono.
+
+**Audio** ofrece diez villancicos en dos timbres, con un tempo más alegre en Serie clásica. También puedes repetir el audio de un archivo local desde el selector de Android.
+
 
 <p align="center">
   <img src="docs/lluvia.png" alt="Lluvia con cinco gotas ascendentes" width="36%">
@@ -34,6 +45,7 @@ Para copiar un montaje, usa **Luces → Exportar**, pasa el JSON por privado y e
 
 | Tarjeta | Variantes | Para empezar |
 | --- | ---: | --- |
+| Ondas continuas | 10 | **Espejo boreal** mueve dos frentes sobre el fondo encendido. |
 | Seda viva | 17 | **Corazón en movimiento** anima el tercio central sobre un fondo fijo. **Trenza de colores** mueve franjas vecinas en sentidos opuestos. |
 | Lluvia | 10 | **Gotas al cielo** sube desde la base. **Llovizna azul** desciende. Puedes cambiar la cantidad de gotas y los tonos. |
 | Espirales | 21 | **Bruma de luna** suaviza el giro en los extremos y reduce la densidad de LED encendidos en los bordes de la estela. |

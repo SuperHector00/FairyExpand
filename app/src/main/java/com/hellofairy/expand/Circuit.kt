@@ -181,3 +181,25 @@ internal fun livingSilk(i:Int,t:Int,pattern:Int,p:IntArray,map:IntArray):Int{
     }
     return mixedCode(19,i,shift,p,map)
 }
+
+// Wide moving fronts keep BLE work bounded. The same function draws the preview.
+internal fun tide(i:Int,t:Int,pattern:Int,p:IntArray,map:IntArray):Int{
+    val u=Math.floorMod(t,600)
+    val bounce=2*minOf(u,600-u)
+    val x=when(pattern){
+        2->i-bounce
+        3->2*minOf(i,600-i)-t
+        4->i+if(i<300)t else -t
+        5->i*2-t
+        6->i-t+ripple[Math.floorMod(2*i+t,600)]*2
+        7->i-2*t
+        8->i+if(i/150%2==0)bounce else -bounce
+        else->i-t
+    }
+    val v=map[Math.floorMod(x,600)]
+    val k=v/75
+    val a=p[k]
+    val b=p[(k+1)%8]
+    if(pattern==7 || v%75<39 || a==255 || b==255)return a
+    return Math.floorMod(a+(Math.floorMod(b-a+90,180)-90)/2,180)
+}
