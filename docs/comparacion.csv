@@ -1,0 +1,81 @@
+ID,Escena,Lectura 3 de 3,Muestras,Observación,Mínimo alto,Mínimo centro,Mínimo base,Mediana alto,Mediana centro,Mediana base,Cambio de color alto,Cambio de color centro,Cambio de color base
+1,Giro clásico,true,10,Cambio de color en tres zonas,148,651,940,346,907,962,16.2,17.9,12.1
+2,Coral y hielo,true,9,Poca luz captada,117,18,26,221,36,130,28.9,23.6,7.8
+3,Carmesí,true,9,Revisar diferencias,237,103,157,283,170,256,11.6,5.5,5.7
+4,Boreal,true,9,Poca luz captada,246,7,5,286,12,9,10.4,28.5,5.9
+5,Mandarina,true,9,Cambio de color en tres zonas,242,177,1256,270,291,1390,20.8,11.5,16.6
+6,Miel,true,9,Revisar diferencias,189,411,1974,302,448,2009,11.9,6.7,6.4
+7,Rubí,true,9,Revisar diferencias,228,88,154,289,111,223,8.3,7.5,5.1
+8,Cobre,true,9,Revisar diferencias,139,267,164,331,281,171,18.6,4.2,2.6
+9,Ámbar,true,9,Poca luz captada,118,8,0,260,11,0,13.6,13.9,0.0
+10,Menta,false,9,Sin confirmación BLE,133,146,0,283,165,4,26.3,78.2,0.0
+11,Bosque,true,9,Poca luz captada,150,145,1,310,184,4,22.6,19.6,0.0
+12,Laguna,true,9,Revisar diferencias,171,366,2186,312,405,2318,13.2,2.5,1.4
+13,Cielo,true,9,Revisar diferencias,192,179,838,262,209,1070,17.9,11.8,4.7
+14,Índigo,true,9,Revisar diferencias,138,390,2113,297,398,2168,21.4,3.3,2.3
+15,Eclipse,true,9,Poca luz captada,56,8,0,203,11,0,15.3,10.1,0.0
+16,Esmeralda,true,9,Revisar diferencias,213,90,290,248,122,294,15.5,3.4,3.2
+17,Violeta,true,9,Revisar diferencias,146,145,111,270,168,154,25.1,3.2,4.2
+18,Orquídea,true,9,Poca luz captada,137,71,28,240,78,34,32.8,5.2,5.1
+19,Degradado progresivo,true,9,Revisar diferencias,352,1398,1186,532,1539,1380,12.1,11.1,5.9
+20,Fucsia,true,9,Poca luz captada,131,44,8,319,48,9,11.6,2.5,3.5
+21,Solsticio,true,9,Cambio de color en tres zonas,249,257,901,318,296,1010,23.0,17.2,24.2
+22,Frambuesa,true,9,Poca luz captada,214,10,0,328,90,0,14.3,14.3,0.0
+23,Lavanda,true,9,Revisar diferencias,191,182,650,278,254,748,31.1,7.9,3.5
+24,Ciruela,true,9,Revisar diferencias,175,54,0,290,90,282,31.4,7.6,5.3
+25,Peonía,true,9,Poca luz captada,110,8,0,271,11,0,18.0,12.0,0.0
+26,Mora,true,9,Poca luz captada,121,8,0,261,10,0,25.9,9.3,0.0
+27,Rosa coral,true,9,Poca luz captada,118,9,0,244,11,0,19.7,16.9,0.0
+28,Bugambilia,true,9,Poca luz captada,58,8,0,279,12,0,20.8,11.4,0.0
+29,Lila,true,9,Cambio de color en tres zonas,207,203,1271,246,268,1502,21.0,12.9,10.1
+30,Cereza,true,9,Revisar diferencias,133,47,163,287,66,244,26.0,12.4,6.5
+31,Confeti,true,9,Poca luz captada,111,56,26,281,75,38,14.7,11.7,6.3
+32,Fuego y hielo,true,10,Cambio de color en tres zonas,151,557,928,281,588,1058,17.1,27.4,11.7
+33,Bastón de caramelo,true,9,Revisar diferencias,131,199,423,242,223,474,31.1,19.2,6.7
+34,Tricolor,true,9,Cambio de color en tres zonas,148,366,500,298,456,625,34.4,23.5,16.7
+35,Puerto,true,10,Cambio de color en tres zonas,237,312,349,346,379,439,18.4,22.0,13.6
+36,Nebulosa,true,10,Poca luz captada,147,8,0,209,10,0,26.4,15.8,0.0
+37,Estrellas y rayas,true,9,Cambio de color en tres zonas,155,340,475,367,497,647,28.8,21.1,11.7
+38,Carnaval,true,9,Poca luz captada,73,30,0,252,44,0,7.9,4.9,0.0
+39,Piñata,true,9,Poca luz captada,132,27,0,262,36,0,17.3,4.7,0.0
+40,Mosaico,true,9,Poca luz captada,109,8,0,207,11,0,18.8,14.4,0.0
+41,Festival,true,10,Revisar diferencias,190,172,144,297,180,150,23.2,3.0,2.1
+42,Caleidoscopio,true,9,Revisar diferencias,137,29,0,327,62,229,23.0,11.1,67.9
+43,Feria,true,9,Revisar diferencias,126,60,35,240,105,305,22.0,5.0,4.7
+44,Galaxia,true,9,Poca luz captada,112,9,0,243,11,0,20.2,12.9,0.0
+45,Nieve y granada,true,9,Revisar diferencias,117,107,97,317,170,444,17.4,3.8,2.6
+46,Caramelo,true,9,Poca luz captada,64,8,0,264,103,0,33.8,22.8,0.0
+47,Serpentinas,true,10,Cambio de color en tres zonas,201,203,548,333,407,615,16.7,9.5,9.9
+48,Acuarela,true,9,Poca luz captada,193,10,0,275,138,0,18.7,9.0,3.1
+49,Flor de neón,true,9,Revisar diferencias,147,388,1109,343,430,1165,12.7,2.3,1.9
+50,Hielo azul,true,9,Revisar diferencias,361,1527,1127,557,1620,1147,7.7,2.3,2.7
+51,Acebo,true,9,Revisar diferencias,212,167,145,275,178,149,11.5,2.3,2.3
+52,Chispa roja,true,9,Revisar diferencias,142,181,199,288,185,207,18.5,3.3,2.0
+53,Noche polar,true,9,Color estable,368,1753,2716,568,1883,2767,4.8,2.2,2.6
+54,Pino rojo,true,10,Revisar diferencias,148,173,198,305,181,210,24.8,3.4,2.4
+55,Fiesta,true,9,Cambio de color en tres zonas,210,389,958,316,594,1162,26.3,17.9,9.5
+56,Vitrales,true,9,Cambio de color en tres zonas,198,500,1017,340,604,1088,13.2,24.1,12.3
+57,Copos y cerezas,true,9,Revisar diferencias,152,209,460,277,236,480,19.6,14.3,5.6
+58,Navidad roja,true,9,Revisar diferencias,227,65,119,276,112,283,25.6,8.3,2.7
+59,Muérdago,true,9,Revisar diferencias,252,149,185,431,312,426,21.4,8.8,7.6
+60,Porcelana,true,9,Revisar diferencias,193,96,235,321,118,392,23.0,3.2,3.2
+61,Espectro,true,9,Revisar diferencias,161,177,475,304,372,541,25.2,5.4,5.4
+62,Selva tropical,true,9,Revisar diferencias,155,320,640,250,469,717,17.2,6.4,4.5
+63,Amanecer,true,9,Revisar diferencias,202,409,588,306,493,643,14.3,5.8,9.8
+64,Océano,true,9,Revisar diferencias,327,450,778,349,596,905,11.1,5.5,8.4
+65,Fogata,true,9,Revisar diferencias,90,238,395,269,289,419,26.9,5.0,3.8
+66,Cielo nocturno,true,9,Revisar diferencias,198,697,1396,272,744,1429,20.4,2.9,3.6
+67,Glaciar,false,9,Sin confirmación BLE,222,1324,3349,440,1593,3456,9.2,3.1,2.5
+68,Arrecife,true,9,Revisar diferencias,568,1817,3419,687,1959,3561,5.3,2.8,2.7
+69,Medianoche,false,9,Sin confirmación BLE,170,89,272,370,124,333,22.5,9.3,2.0
+70,Iris,true,10,Revisar diferencias,123,93,186,411,117,222,14.0,8.2,2.1
+71,Nieve,true,9,Revisar diferencias,151,106,313,273,180,349,28.3,11.1,2.9
+72,Perlas de color,true,9,Revisar diferencias,151,49,303,257,73,387,22.3,5.1,2.7
+73,Ópalo,true,9,Revisar diferencias,219,331,818,296,346,835,7.1,1.9,1.8
+74,Luz de luna,true,9,Revisar diferencias,135,134,384,293,197,428,24.0,2.9,2.4
+75,Tornasol,true,9,Revisar diferencias,113,134,255,327,175,292,23.2,1.8,1.9
+76,Frutas de verano,true,9,Cambio de color en tres zonas,134,138,460,265,196,538,19.5,31.4,19.8
+77,Oro y nieve,true,9,Revisar diferencias,205,110,647,334,156,700,13.6,3.6,4.3
+78,Cristales,true,9,Cambio de color en tres zonas,186,259,782,274,336,984,23.7,23.8,12.0
+79,Sol de otoño,true,9,Cambio de color en tres zonas,173,176,494,304,180,542,18.8,12.7,12.2
+80,Navidad nevada,true,9,Revisar diferencias,220,341,1077,319,476,1184,28.8,19.2,7.3

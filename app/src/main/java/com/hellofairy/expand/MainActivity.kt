@@ -167,13 +167,17 @@ class MainActivity : ComponentActivity() {
                             configuring=true
                             statusText=if(cmd.getOrNull(5)==600)"Verificando 80 escenas · sal para detener" else "Preparando los tres controladores…"
                             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                            group=Group(this,lights.filter{target=="Todas" || it.name.takeLast(4) in target.split(",")},cmd[1],cmd[2],cmd[3],cmd[4]==1,cmd.drop(5).toIntArray()){msg->
+                            if(cmd.getOrNull(5)==601){
+                                auditRunning=true
+                                auditStep(80,cmd[2],cmd[4]==1,0,0)
+                                return@submit
+                            }
+                            sendGroup(lights.filter{target=="Todas" || it.name.takeLast(4) in target.split(",")},cmd[1],cmd[2],cmd[3],cmd[4]==1,cmd.drop(5).toIntArray()){msg->
                                 window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                                 statusText=msg
                                 if(group?.parked()!=true)group=null
                                 configuring=false
                             }
-                            group?.start()
                         } else if(cmd.firstOrNull()!=501) ble.configureExpand(lights.filter { target=="Todas" || it.name.takeLast(4) in target.split(",") },cmd) },
                     onScan = { if(group?.parked()==true){group?.stop();group=null};endPaint(); if (hasBlePermissions()) { lights=emptyList(); ble.scan() } else requestBlePermissions() },
                     onMove = ::moveLight, route=route,
@@ -223,7 +227,63 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun onStop(){endPaint();group?.stop();flow?.stop();super.onStop()}
+    private var retryPending=false
+    internal fun sequenceProgress(step:Int){statusText="Guardando paso $step de 8 · mantén la app abierta"}
+    private fun sendGroup(nodes:List<LightNode>,id:Int,brightness:Int,rate:Int,expanded:Boolean,extra:IntArray,finished:(String)->Unit){
+        val retryable=extra.firstOrNull() in listOf(530,700,701,503,504,506,509,510)
+        fun attempt(second:Boolean){
+            val session=Group(this,nodes,id,brightness,rate,expanded,extra){message->
+                if(!second && retryable && (extra.firstOrNull()==530 && message.startsWith("Error") || message=="No se pudo mantener el grupo" || message.startsWith("Error de servicio") || message.startsWith("Error de escritura"))){
+                    group=null
+                    statusText="Reconectando una vez…"
+                    retryPending=true
+                    auditHandler.postDelayed({
+                        if(retryPending){
+                            retryPending=false
+                            attempt(true)
+                        }
+                    },900L)
+                }else finished(message)
+            }
+            group=session
+            session.start()
+        }
+        attempt(false)
+    }
+    private var auditRunning=false
+    private val auditHandler=android.os.Handler(android.os.Looper.getMainLooper())
+    private fun finishAudit(message:String){
+        auditRunning=false
+        auditHandler.removeCallbacksAndMessages(null)
+        configuring=false
+        statusText=message
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+    private fun auditStep(id:Int,brightness:Int,expanded:Boolean,ok:Int,failures:Int){
+        if(!auditRunning)return
+        if(id<1 || failures>=3){
+            finishAudit("Escenas leídas en las tres · $ok/80")
+            return
+        }
+        statusText="Probando $id · ${sceneNames[id]} · sal para detener"
+        val prefs=getSharedPreferences("studio",0)
+        val palette=prefs.getString("colors$id",null)?.split(",")?.mapNotNull{it.toIntOrNull()}?:styledPalette(id)
+        sendGroup(lights.toList(),id,brightness,45,expanded,intArrayOf(701)+palette.toIntArray()){msg->
+            group=null
+            if(auditRunning){
+                val matched=msg.startsWith("Escena $id confirmada en 3/3")
+                android.util.Log.i("FairyAudit","FREE $id $matched")
+                auditHandler.postDelayed({auditStep(id-1,brightness,expanded,if(matched)ok+1 else ok,if(matched)0 else failures+1)},2100)
+            }
+        }
+    }
+    override fun onStop(){
+        if(retryPending){
+            retryPending=false
+            finishAudit("Envío interrumpido")
+        }else if(auditRunning)finishAudit("Prueba detenida")
+        endPaint();group?.stop();flow?.stop();super.onStop()
+    }
     override fun onDestroy() { ble.release(); super.onDestroy() }
     private fun moveLight(index: Int, delta: Int) {
         if (configuring || scanning) return
@@ -707,7 +767,7 @@ private fun FairyScreen(
     val pointHue=remember{prefs.getInt("pointHue",180)}
     var pulseHue by remember{mutableIntStateOf(prefs.getInt("pulseHue",180))}
     var music by remember{mutableIntStateOf(-1)}
-    var section by remember {mutableIntStateOf(4)}
+    var section by remember {mutableIntStateOf(0)}
     var layout by remember {mutableIntStateOf(prefs.getInt("layout",0))}
     var tools by remember {mutableStateOf(false)}
     var paused by remember {mutableStateOf(false)}
@@ -744,7 +804,40 @@ private fun FairyScreen(
     var runningLook by remember {mutableStateOf<Look?>(null)}
     var deferredLook by remember {mutableStateOf<Look?>(null)}
     fun original(id:Int)=Look(sceneNames[id],100+id,45,prefs.getString("colors$id",null)?.split(",")?.mapNotNull{it.toIntOrNull()}?:styledPalette(id))
+    var power by remember{mutableStateOf(true)}
+    LaunchedEffect(status){
+        if(status.startsWith("Escena ") && status.contains("confirmada") || status.startsWith("DIY · lectura 3/3"))power=true
+    }
+    val restore=remember(status,ready){prefs.getString("lastController",null)?.split(",")?.mapNotNull{it.toIntOrNull()}?.toIntArray()}
+    var autoSave by remember{mutableStateOf(prefs.getBoolean("autoSequence",false))}
+    val lastSequence=remember(ready){prefs.getString("lastSequence",null)?.split(",")?.mapNotNull{it.toIntOrNull()}?.toIntArray()}
+    fun storeAnimation(cmd:IntArray){
+        deferredLook=null
+        runningLook=null
+        music=-1
+        target="Todas"
+        panel=emptyList()
+
+        send("Todas",cmd)
+    }
+    fun localVersion(l:Look,fixed:Boolean=false){
+        val rate=l.rate.coerceIn(1,100)
+        if(l.mode==10 && fixed){
+            val path=Path600(prefs.getInt("gap2",0),prefs.getInt("gap3",0))
+            val p=circuitPalette(l.colors.joinToString(","))
+            val mix=colorMap(l.weights)
+            val still=path.map(IntArray(600){mixedCode(10,it,0,p,mix)},false)
+            storeAnimation(intArrayOf(501,1,level,rate,0,500)+still)
+            return
+        }
+        val frames=offlineFrames(l.mode,l.colors,l.weights,l.points,l.multi,prefs.getBoolean("baseFirst",true),prefs.getInt("gap2",0),prefs.getInt("gap3",0),rate)
+        storeAnimation(intArrayOf(501,l.mode,level,rate,0,530)+frames)
+    }
     fun launchLook(l:Look){
+        if(autoSave && l.mode in 0..99 && l.mode !in 91..94 && l.mode !in listOf(9,42)){
+            if(lights.size==3 && (ready || playing) && pending==null)localVersion(l)
+            return
+        }
         accentHue.intValue=when{l.mode in 91..94->308;l.colors.distinct().size>=7->267;else->l.colors.firstOrNull{it in 0..179}?.times(2)?:250}
         deferredLook=null
         if(l.mode<91 || l.mode in 95..99){
@@ -779,8 +872,7 @@ private fun FairyScreen(
         if(ready){if(lights.size==3)deferredLook?.let{launchLook(it)} else deferredLook=null}
     }
     fun openLooks(title:String,choices:List<Look>,copy:Boolean=false){isCopy=copy;heading=title;panel=choices
-        val pick=choices.first()
-        if(((pick.mode in 91..94 || pick.mode>=100) && available || (pick.mode<91 || pick.mode in 95..99) && (lights.size==3 || scanning)) && !(playing && runningLook==pick))launchLook(pick)}
+    }
     if(panel.isNotEmpty())LookSheet(heading,panel,sheetClock,sheetList,layout,level,grouped,available,lights.size==3,favorites,
         {id->favorites=if(id in favorites)favorites-id else favorites+id;prefs.edit().putString("fav",favorites.joinToString(",")).apply()},
         {chosen=chosen+(heading to it);launchLook(it)},
@@ -792,13 +884,13 @@ private fun FairyScreen(
             panel=emptyList()
             runningLook=current
             launchLook(sound)
-        },{panel=emptyList()})
+        },::localVersion,autoSave,status,(ready || playing) && pending==null,{panel=emptyList()})
     var names by remember{mutableStateOf(prefs.all.filterKeys{it.startsWith("name.")}.mapValues{it.value.toString()})}
     fun name(key:String)=names["name.$key"]?:when(key){"Todas"->"Mis luces";"RSL8"->"Rodolfo";"M2-A"->"Cometa";"M2-B"->"Estrella";else->"Luz "+key}
     var groups by remember{mutableStateOf(prefs.getStringSet("groups",emptySet()).orEmpty().toSet())}
     var edit by remember{mutableStateOf("")}
     var picker by remember{mutableStateOf(false)}
-    var power by remember{mutableStateOf(true)}
+
     if(edit.isNotEmpty()){
         var draft by remember(edit){mutableStateOf(if(edit=="+")"" else name(edit))}
         var members by remember(edit){mutableStateOf(emptySet<String>())}
@@ -868,15 +960,20 @@ private fun FairyScreen(
     Column(Modifier.fillMaxSize()){
     if(page==0){
         Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
-            listOf(4,0,3,1).forEach{i->
+            listOf(0,3,1).forEach{i->
                 val active=section==i
-                Surface({section=i;scope.launch{sceneScroll.scrollToItem(0)}},shape=CircleShape,color=if(active)MaterialTheme.colorScheme.secondaryContainer else Color.Transparent){
+                val tint by animateColorAsState(if(active)MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,label="Pestaña")
+                val pop by androidx.compose.animation.core.animateFloatAsState(if(active)1f else .94f,spring(.72f,420f),label="Salto")
+                Surface({feedback.performHapticFeedback(HapticFeedbackType.TextHandleMove);section=i;scope.launch{sceneScroll.scrollToItem(0)}},Modifier.graphicsLayer{scaleX=pop;scaleY=pop},shape=CircleShape,color=tint){
                     if(i==1)Icon(if(active)Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,"Guardados",Modifier.padding(10.dp).size(20.dp))
-                    else Text(when(i){4->"Sin móvil";0->"En vivo";else->"Color"},Modifier.padding(horizontal=8.dp,vertical=11.dp),style=MaterialTheme.typography.labelLarge)
+                    else Text(when(i){0->"Efectos";else->"Color"},Modifier.padding(horizontal=8.dp,vertical=11.dp),style=MaterialTheme.typography.labelLarge)
                 }
             }
         }
     }
+        if(page==0 && (status.startsWith("Guardando paso") || status.startsWith("Animación ·") || status.startsWith("Escena ") || status.startsWith("Envío interrumpido"))){
+            Text(if(status.startsWith("Escena "))status.substringBefore(" · ") else status,Modifier.padding(horizontal=18.dp),style=MaterialTheme.typography.bodySmall)
+        }
         if(page==0 && music>=0)beforeMusic?.let{previous->
             FilledTonalButton({launchLook(previous)},Modifier.fillMaxWidth().padding(horizontal=16.dp),enabled=available && ready && pending==null){
                 Text("Volver a "+previous.title,maxLines=1,overflow=TextOverflow.Ellipsis)
@@ -889,44 +986,6 @@ private fun FairyScreen(
 
         if((page==3 && tools) || status.startsWith("Activa Bluetooth") || status.contains("Error") || status.contains("agotado") || status.contains("No se pudo"))item{StatusCard(status,!ready)}
         if(!available && !scanning && page!=3 && page!=2)item{TextButton({navigate(3)}){Text("Revisar conexión")}}
-        if(page==0 && section==4){
-            val free=ready && pending==null && available
-            item{
-                Text(if(playing && pending==null)"Efecto en vivo activo. Elige una escena para poder alejarte."
-                    else if(!ready || pending!=null)"Espera aquí hasta que termine el envío."
-                    else if(status.startsWith("Escena ") && status.contains("confirmada"))"Escena leída en las luces · ya puedes salir"
-                    else "El controlador reproduce la escena sin el teléfono.", style=MaterialTheme.typography.bodyMedium)
-                if(status.contains("sin lectura") || status.startsWith("DIY") || status.contains("interrumpido")) Text(status)
-            }
-            item{Text("Escenas de las luces",style=MaterialTheme.typography.titleLarge)}
-            listOf(1,19,41,31,61,38,55,42).forEachIndexed{i,id->item(key="auto$id"){
-                val l=original(id)
-                val options=listOf(l,l.copy(title="Lento",rate=18),l.copy(title="Rápido",rate=94))
-                LookCard(l.title,3,l,clock,i,free,{launchLook(l)}){if(free)openLooks(l.title,options)}
-            }}
-            item{
-                Text("Movimiento por tira",style=MaterialTheme.typography.titleLarge)
-                Text("Reemplaza el dibujo de cada tira. Los ciclos se repiten cada 200 LED y pueden desfasarse.",style=MaterialTheme.typography.bodySmall)
-            }
-            listOf("Arcoíris viajero","Arcoíris inverso","Doble arcoíris","Cinco cometas","Oleaje azul","Respiración polar").forEachIndexed{k,label->item(key="loop$k"){
-                FilledTonalButton({
-                    deferredLook=null
-                    runningLook=null
-                    music=-1
-                    val pattern=IntArray(600){j->
-                        val x=j%200
-                        when(k){
-                            2->x*360/200%180
-                            3->if(x%40<5)255 else 254
-                            4,5->90+kotlin.math.abs(50-x%100)
-                            else->x*180/200
-                        }
-                    }
-                    send("Todas",intArrayOf(501,1,level,if(k==3)85 else 55,0,when(k){1->503;5->506;else->504})+pattern)
-                },Modifier.fillMaxWidth(),enabled=lights.size==3 && ready && pending==null){Text(label)}
-            }}
-        }
-        if(page==0 && section==0)item{Text("Las animaciones personalizadas requieren la app abierta.",style=MaterialTheme.typography.bodySmall)}
         if(page==0 && section==0 && !playing && (runningLook?.mode?:0) in 101..180)item{
             FilledTonalButton({paused=!paused;command(intArrayOf(17,if(paused)1 else 0))},Modifier.fillMaxWidth(),enabled=available){
                 Icon(if(paused)Icons.Rounded.PlayArrow else Icons.Rounded.Pause,null)
@@ -938,7 +997,45 @@ private fun FairyScreen(
                 items(4){i->FilledTonalButton({space=i},contentPadding=PaddingValues(horizontal=10.dp)){Text(listOf("Espacio","Ruleta","Mapa","Audio")[i])}}
             }
         }
+        if(page==3)item{
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                Text("Guardar al reproducir",Modifier.weight(1f),style=MaterialTheme.typography.titleMedium)
+                Switch(autoSave,{autoSave=it;prefs.edit().putBoolean("autoSequence",it).apply()},enabled=ready || playing)
+            }
+            androidx.compose.animation.AnimatedVisibility(autoSave){Text("8 pasos · sustituye el dibujo",style=MaterialTheme.typography.bodySmall)}
+        }
         if(page==3)item{FilledTonalButton({space=2},Modifier.fillMaxWidth()){Text("Calibrar el árbol")}}
+        if(page==3)item{
+            val context=androidx.compose.ui.platform.LocalContext.current
+            var show by remember{mutableStateOf(false)}
+            var start by remember{mutableIntStateOf(prefs.getInt("dailyStart",1020))}
+            var end by remember{mutableIntStateOf(prefs.getInt("dailyEnd",0))}
+            fun time(x:Int)="%02d:%02d".format(x/60,x%60)
+            fun pick(x:Int,change:(Int)->Unit){
+                android.app.TimePickerDialog(context,{_,h,m->change(h*60+m)},x/60,x%60,true).show()
+            }
+            fun applyDaily(action:Int){
+                prefs.edit().putInt("dailyStart",start).putInt("dailyEnd",end).apply()
+                send("Todas",intArrayOf(501,1,level,35,0,540,start,end,action))
+            }
+            OutlinedButton({show=!show},Modifier.fillMaxWidth()){Text("Horario diario")}
+            androidx.compose.animation.AnimatedVisibility(show){
+                Column(Modifier.fillMaxWidth().padding(10.dp)){
+                    Text("Reemplaza las horas inactivas 2 y 3.",style=MaterialTheme.typography.bodySmall)
+                    Row{
+                        TextButton({pick(start){start=it}},Modifier.weight(1f)){Text("Encender "+time(start))}
+                        TextButton({pick(end){end=it}},Modifier.weight(1f)){Text("Apagar "+time(end))}
+                    }
+                    val can=ready && lights.size==3 && pending==null && start!=end
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
+                        TextButton({applyDaily(2)},enabled=can){Text("Leer")}
+                        TextButton({applyDaily(0)},enabled=can){Text("Desactivar")}
+                        Button({applyDaily(1)},enabled=can){Text("Programar")}
+                    }
+                    if(status.startsWith("Horario"))Text(status,style=MaterialTheme.typography.bodyMedium)
+                }
+            }
+        }
         if(page==3)item{Transfer(route,ready)}
         if(page==0 && section==0){
             val bands=circuitPalette(null).toList()
@@ -948,6 +1045,8 @@ private fun FairyScreen(
             val ice=listOf(255,105,120,255,110,120,255,100)
             val pearl=List(8){255}
             val choices=listOf(
+                "Banderas" to flags,
+                "Clásicos" to (listOf(1,19)+(1..80).filter{it!=1 && it!=19}).map{original(it)},
                 "Espirales" to listOf(
                     Look("Punta · ida y vuelta",46,90,bands),
                     Look("Arcoíris progresivo",44,90,bands),
@@ -1145,7 +1244,6 @@ private fun FairyScreen(
             val options=listOf("Energía","Ritmo","Ondas","Espectro").flatMapIndexed{i,n->listOf(Look(n,91+i,60,emptyList()),Look("$n · suave",91+i,28,emptyList()),Look("$n · sensible",91+i,90,emptyList()))}
             val pick=chosen["Música"]?:options[music.coerceIn(0,3)*3]
             LookCard("Música",options.size,pick,clock,3,available,{launchLook(pick)}){openLooks("Música",listOf(pick)+options.filterNot{it.title==pick.title})}
-            Text("Cada tira escucha con su propio micrófono. Música sustituye la escena activa.",style=MaterialTheme.typography.bodyMedium)
         }
 
         if(page==3){
@@ -1198,7 +1296,6 @@ private fun FairyScreen(
                     Text("Orden de las tiras",Modifier.weight(1f),style=MaterialTheme.typography.titleMedium)
                     TextButton(onScan,enabled=ready){Text(if(scanning)"Buscando…" else "Buscar")}
                 }
-                Text("Del primer LED al último. Elige dónde empieza cada tramo.",style=MaterialTheme.typography.bodySmall)
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
                     route.forEachIndexed{i,id->
                         val tint=listOf(Color(0xffff6669),Color(0xff47dc88),Color(0xff669dff))[i]
@@ -1246,7 +1343,7 @@ private fun FairyScreen(
             }
             item{
                 Text("Tramos verticales",style=MaterialTheme.typography.titleLarge)
-                Text("Omite LED al inicio de cada tramo en el sentido elegido. Quedan ${600-gap2-gap3} en la espiral.",style=MaterialTheme.typography.bodySmall)
+                Text("Quedan ${600-gap2-gap3} en la espiral.",style=MaterialTheme.typography.bodySmall)
                 for(j in 2..3){
                     val count=if(j==2)gap2 else gap3
                     fun change(n:Int){
@@ -1264,7 +1361,7 @@ private fun FairyScreen(
                         items(10){i->FilterChip(count==5*i,{change(5*i)},{Text((5*i).toString())})}
                     }
                 }
-                Text("La guía marca los inicios en rojo, verde y azul, y los finales en blanco. Ajusta hasta que cada inicio vuelva a la espiral. Ámbar marca cada vuelta. Los cambios se aplican al reiniciar un efecto por LED.",style=MaterialTheme.typography.bodySmall)
+                Text("Inicio en color · final en blanco",style=MaterialTheme.typography.bodySmall)
                 FilledTonalButton({guide(if(activeMode==42)-1 else 42)},Modifier.fillMaxWidth(),enabled=lights.size==3 && (ready || playing)){Text(if(activeMode==42)"Detener guía" else "Iluminar guía")}
             }
             item{
@@ -1276,14 +1373,26 @@ private fun FairyScreen(
                     Icon(if(testing)Icons.Rounded.Stop else Icons.Rounded.PlayArrow,null)
                     Text(if(testing)"Detener prueba" else "Probar uniones")
                 }
-                Text("USB es el extremo del cable de alimentación. Si dos USB quedan juntos, elige Punta → USB y después USB → Punta. Cada tira lleva su propia alimentación.",style=MaterialTheme.typography.bodySmall)
-                Text("La dirección se aplica al dibujo y a los efectos por LED. Las escenas del controlador pueden ignorarla.",style=MaterialTheme.typography.bodySmall,modifier=Modifier.padding(top=8.dp))
             }
             item{ TextButton({tools=!tools}){Text(if(tools)"Ocultar ajustes" else "Ajustes avanzados")} }
             if(tools){
             item{
 
             Button({send(target,intArrayOf(1))},enabled=ok){Text("Leer estado")}
+            if(restore!=null && restore.size>=6)TextButton({send("Todas",restore.copyOf())},enabled=ready && lights.size==3){Text("Recuperar escena nativa")}
+            Text("Desfase sin móvil",style=MaterialTheme.typography.titleMedium)
+            Text("+ adelanta · − retrasa",style=MaterialTheme.typography.bodySmall)
+            route.forEach{id->
+                val key="sequencePhase."+id
+                var offset by remember(key){mutableIntStateOf(prefs.getInt(key,0))}
+                Row(verticalAlignment=Alignment.CenterVertically){
+                    Text(name(id),Modifier.weight(1f),maxLines=1,overflow=TextOverflow.Ellipsis)
+                    TextButton({offset--;prefs.edit().putInt(key,offset).apply()},enabled=ready && offset> -4){Text("−")}
+                    Text(if(offset>0)"+$offset" else offset.toString())
+                    TextButton({offset++;prefs.edit().putInt(key,offset).apply()},enabled=ready && offset<4){Text("+")}
+                }
+            }
+            TextButton({lastSequence?.let{storeAnimation(it.copyOf());navigate(0)}},enabled=ready && lights.size==3 && lastSequence?.size==4806){Text("Reenviar con ajustes")}
             var match by remember {mutableStateOf(prefs.getBoolean("match",true))}
             Row(verticalAlignment=Alignment.CenterVertically){
                 Text("Calibrar tonos y blancos",Modifier.weight(1f))
@@ -1305,7 +1414,7 @@ private fun FairyScreen(
             OutlinedButton(onConfigure,enabled=ready && lights.size==3){Text("Probar posición de las tres")}
             OutlinedButton({send("Todas",intArrayOf(99,1,0,0,3,232,v/256,v%256))},enabled=ready && lights.size==3 && target=="Todas"){Text("Ver orden · rojo, verde, azul")}
             var auditDialog by remember { mutableStateOf(false) }
-            if(auditDialog) AlertDialog(onDismissRequest={auditDialog=false},title={Text("Probar las 80 escenas")},text={Text("Las luces cambiarán cada segundo al 1 % de brillo. Puede haber destellos. Sal de la app para detener la prueba. Termina en arcoíris.")},confirmButton={TextButton({auditDialog=false;send("Todas",intArrayOf(501,80,1,35,1,600))},enabled=ok){Text("Iniciar prueba")}},dismissButton={TextButton({auditDialog=false}){Text("Cancelar")}})
+            if(auditDialog) AlertDialog(onDismissRequest={auditDialog=false},title={Text("Probar las 80 escenas")},text={Text("La app desconectará las tiras después de cada escena. Hasta 10 minutos con el brillo actual limitado al 37 %. Puede haber destellos. Sal de la app para detener la prueba.")},confirmButton={TextButton({auditDialog=false;send("Todas",intArrayOf(501,80,level.coerceIn(1,37),45,if(expand)1 else 0,601))},enabled=ok){Text("Iniciar prueba")}},dismissButton={TextButton({auditDialog=false}){Text("Cancelar")}})
             if(target=="Todas") TextButton({auditDialog=true},enabled=ok){Text("Verificar 80 escenas")}
 
             }
@@ -1535,7 +1644,7 @@ private fun Drawing(hue:Int,level:Int,ready:Boolean,send:(String,IntArray)->Unit
         LazyColumn(contentPadding=PaddingValues(20.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
             item{
                 Text("Montaje del pino",style=MaterialTheme.typography.titleLarge)
-                Text("Ajusta las vueltas hasta que los puntos ámbar formen una línea vertical en el árbol. Es una aproximación.",style=MaterialTheme.typography.bodySmall)
+                Text("Alinea los puntos ámbar en vertical.",style=MaterialTheme.typography.bodySmall)
                 FilledTonalButton({grid=false;rotate=true;guide(if(guiding)-1 else 42);tools=false},enabled=ready){Text(if(guiding)"Detener guía" else "Alinear con el árbol")}
                 Text("Primer LED",style=MaterialTheme.typography.labelLarge)
                 Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
@@ -1676,6 +1785,18 @@ private fun decodeLook(raw:String)=runCatching{
     Look(a.getString(0),a.getInt(1),a.getInt(2),List(c.length()){c.getInt(it)},a.getBoolean(4),a.optInt(5,1).coerceIn(1,8),List(8){(a.optJSONArray(6)?.optInt(it,10)?:10).coerceIn(1,30)})
 }.getOrNull()
 
+// Each stripe is split across adjacent anchors with equal total weight.
+private val flags=run {
+    fun flag(country:String,a:Int,b:Int,c:Int,w:Int=12,h:Int=12,z:Int=12)=
+        Look(country,10,74,listOf(a,a,a,b,b,c,c,c),weights=listOf(w/3,w/3,w/3,h/2,h/2,z/3,z/3,z/3))
+    listOf(flag("México",67,255,0),flag("España",0,25,0,9,18,9),
+        flag("Argentina",100,255,100),flag("Colombia",29,118,0,18,10,9),
+        flag("Perú",0,255,0),flag("Francia",119,255,0),flag("Irlanda",68,255,15),
+        flag("Países Bajos",0,255,117),flag("Ucrania",111,30,30,18,6,12),
+        flag("Brasil",65,28,118),flag("Estados Unidos",0,255,120),
+        flag("Japón",255,0,255,15,6,15),flag("India",15,255,60))
+}
+
 private val adapted=mapOf(
     60 to Look("Porcelana",39,34,emptyList()),
     71 to Look("Nieve",40,59,emptyList()),
@@ -1714,14 +1835,23 @@ private fun LookCard(title:String,count:Int,l:Look,clock:LongState,index:Int,ena
     val haptic=LocalHapticFeedback.current
     val source=remember{androidx.compose.foundation.interaction.MutableInteractionSource()}
     val pressed by source.collectIsPressedAsState()
-    val scale=androidx.compose.animation.core.animateFloatAsState(if(pressed).965f else 1f,spring(.64f,540f),label="Tarjeta")
+    val scale=androidx.compose.animation.core.animateFloatAsState(if(pressed).965f else 1f,spring(.72f,430f),label="Tarjeta")
+    val hue=l.colors.firstOrNull{it in 0..179}
+    val sky by animateColorAsState(if(hue==null)Color(cardColors[index%cardColors.size]) else Color.hsv((hue*2f+15f)%360,.57f,.36f),label="Cielo")
+    val playTouch=remember{androidx.compose.foundation.interaction.MutableInteractionSource()}
+    val down by playTouch.collectIsPressedAsState()
+    val bounce by androidx.compose.animation.core.animateFloatAsState(if(down).79f else 1f,spring(.54f,510f),label="Reproducir")
+    val glow by animateColorAsState(if(enabled)MaterialTheme.colorScheme.primary else Color(0xff465262),label="Acento")
     Surface({haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove);open()},Modifier.graphicsLayer{scaleX=scale.value;scaleY=scale.value},interactionSource=source,shape=RoundedCornerShape(26.dp),color=Color(0xff101928)){
-        Box(Modifier.fillMaxWidth().height(124.dp).background(Brush.linearGradient(listOf(Color(cardColors[index%cardColors.size]),Color(0xff101929))))){
+        Box(Modifier.fillMaxWidth().height(124.dp).background(Brush.linearGradient(listOf(sky,Color(0xff131623))))){
             Column(Modifier.padding(start=19.dp,top=15.dp,end=58.dp)){
                 Text(title,color=Color.White,fontWeight=FontWeight.SemiBold,style=MaterialTheme.typography.titleLarge,maxLines=1,overflow=TextOverflow.Ellipsis)
-                Text(if(count==1)"Editar" else "${l.title} · $count variantes",maxLines=1,overflow=TextOverflow.Ellipsis,color=Color(0xffccd5e5),style=MaterialTheme.typography.bodyMedium)
+                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                    if(l.mode in 101..180)Icon(Icons.Rounded.Lightbulb,"Se reproduce sin móvil",Modifier.size(16.dp),tint=Color(0xffffd598))
+                    Text(l.title,maxLines=1,overflow=TextOverflow.Ellipsis,color=Color(0xffe2dfed),style=MaterialTheme.typography.bodyMedium)
+                }
             }
-            Surface({haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove);play()},Modifier.align(Alignment.TopEnd).padding(12.dp).size(48.dp),enabled=enabled,color=if(enabled)MaterialTheme.colorScheme.primary else Color(0xff465262),shape=CircleShape){
+            Surface({haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove);play()},Modifier.align(Alignment.TopEnd).padding(12.dp).size(48.dp).graphicsLayer{scaleX=bounce;scaleY=bounce},interactionSource=playTouch,enabled=enabled,color=glow,shape=CircleShape){
                 Icon(Icons.Rounded.PlayArrow,"Reproducir $title",Modifier.padding(10.dp),tint=MaterialTheme.colorScheme.onPrimary)
             }
             LookRibbon(l,clock,Modifier.fillMaxWidth().height(64.dp).align(Alignment.BottomCenter))
@@ -1787,6 +1917,7 @@ private fun LookRibbon(l:Look,clock:LongState,modifier:Modifier){
                 else->Color.hsv(code*2f,.86f,1f)
             }
             drawCircle(color.copy(.09f*alpha),size.width*.024f,pos)
+            if(alpha>.4f && size.width>340f)drawCircle(color.copy(alpha*.12f),size.width*.0105f,pos)
             drawCircle(color.copy(alpha),size.width*(if((mode==6 || mode==18) && delta==0).014f else .0041f),pos)
         }
     }
@@ -1795,7 +1926,7 @@ private fun indexAngle(id:Int)=id%5*.52f
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun LookSheet(title:String,options:List<Look>,clock:LongState,state:androidx.compose.foundation.lazy.LazyListState,layout:Int,level:Int,grouped:Boolean,available:Boolean,allReady:Boolean,favorites:Set<Int>,favorite:(Int)->Unit,play:(Look)->Unit,brightness:(Int)->Unit,remove:(()->Unit)?,save:(Look)->Unit,toMusic:(Look)->Unit,close:()->Unit){
+private fun LookSheet(title:String,options:List<Look>,clock:LongState,state:androidx.compose.foundation.lazy.LazyListState,layout:Int,level:Int,grouped:Boolean,available:Boolean,allReady:Boolean,favorites:Set<Int>,favorite:(Int)->Unit,play:(Look)->Unit,brightness:(Int)->Unit,remove:(()->Unit)?,save:(Look)->Unit,toMusic:(Look)->Unit,localVersion:(Look,Boolean)->Unit,autoSave:Boolean,status:String,settled:Boolean,close:()->Unit){
     val feedback=LocalHapticFeedback.current
     var selected by remember(options){mutableIntStateOf(0)}
     var draft by remember(options){mutableStateOf(options.first())}
@@ -1808,7 +1939,7 @@ private fun LookSheet(title:String,options:List<Look>,clock:LongState,state:andr
     var last by remember{mutableStateOf(draft)}
     val canPreview by rememberUpdatedState(if(raw || mic)available else allReady)
     LaunchedEffect(editing,draft,canPreview){
-        if(!editing){last=draft;return@LaunchedEffect}
+        if(!editing || autoSave && !raw && !mic){last=draft;return@LaunchedEffect}
         if(last==draft)return@LaunchedEffect
         kotlinx.coroutines.delay(if(raw || mic)240 else 95)
         if(canPreview){last=draft;preview(draft)}
@@ -1839,10 +1970,28 @@ private fun LookSheet(title:String,options:List<Look>,clock:LongState,state:andr
                     }
                 }
                 Row(Modifier.fillMaxWidth().padding(top=8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                    Button({play(draft)},Modifier.weight(1f),enabled=if(raw || mic)available else allReady){Icon(Icons.Rounded.Refresh,null);Text("Reaplicar")}
+                    Button({play(draft)},Modifier.weight(1f),enabled=if(raw || mic)available else allReady){Icon(Icons.Rounded.PlayArrow,null);Text("Iniciar",maxLines=1)}
                     if(!editing)FilledTonalButton({name="";slot=if(draft.mode==38)1 else 0;editing=true},Modifier.weight(1.25f)){Text("Editar")}
                     else FilledTonalButton({save(draft.copy(title=name.trim()))},Modifier.weight(1.25f),enabled=name.isNotBlank()){Text("Guardar copia")}
                 }
+            }
+            if(raw)item{
+                if(!editing && options[selected].colors.isNotEmpty()){
+                    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                        FilterChip(draft.colors.isNotEmpty(),{
+                            draft=draft.copy(colors=options[selected].colors)
+                            if(available)play(draft)
+                        },{Text("Paleta ajustada")},enabled=settled)
+                        FilterChip(draft.colors.isEmpty(),{
+                            draft=draft.copy(colors=emptyList())
+                            if(available)play(draft)
+                        },{Text("Solo escena")},enabled=settled)
+                    }
+                }
+                Text(if(!settled)"Enviando · espera antes de salir" else if(status.startsWith("Escena ") || status.contains("Error"))status else "Escena del controlador",style=MaterialTheme.typography.bodySmall)
+            }
+            if(!raw && !mic && draft.mode !in listOf(9,42))item{
+                if(title=="Banderas")OutlinedButton({localVersion(draft,true)},Modifier.fillMaxWidth(),enabled=allReady && settled){Text("Dejar franjas fijas")}
             }
             if(editing && !mic && draft.mode !in 43..90 && draft.colors.any{it in 0..179 || it==255})item{
                 FilledTonalButton({
@@ -1888,7 +2037,6 @@ private fun LookSheet(title:String,options:List<Look>,clock:LongState,state:andr
                 optionsFor("Recorrido",listOf("Llenar","Regresar","Unir","Abrir","Cometa","Tres ondas"),k/2%6){choose(k/12*12+it*2+k%2)}
                 optionsFor("Ritmo",listOf("Fijo","Acelerar","Frenar","Pulsante"),k/12){choose(it*12+k%12)}
             }
-            if(mic)item{Text("Micrófonos de las tiras · ajusta la sensibilidad a la música.",style=MaterialTheme.typography.bodySmall)}
             if(level<5 && (draft.mode in 1..4 || draft.mode in 20..24))item{
                 Text("Con brillo mínimo, el pulso puede parecer fijo. Prueba al 30 %.",style=MaterialTheme.typography.bodySmall)
             }
@@ -1897,11 +2045,11 @@ private fun LookSheet(title:String,options:List<Look>,clock:LongState,state:andr
                 Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
                     Column(Modifier.weight(1f)){
                         Text("Brillo · $level%",style=MaterialTheme.typography.labelMedium)
-                        ControlSlider(level.toFloat(),{brightness(it.toInt())},1f..100f,onValueChangeFinished={if(if(raw || mic)available else allReady)play(draft)})
+                        ControlSlider(level.toFloat(),{brightness(it.toInt())},1f..100f,onValueChangeFinished={if((!autoSave || raw || mic) && (if(raw || mic)available else allReady))play(draft)})
                     }
                     Column(Modifier.weight(1f)){
                         Text(if(mic)"Sensibilidad" else "Velocidad",style=MaterialTheme.typography.labelMedium)
-                        ControlSlider(draft.rate.toFloat(),{draft=draft.copy(rate=it.toInt())},1f..100f,onValueChangeFinished={if(if(raw || mic)available else allReady)play(draft)})
+                        ControlSlider(draft.rate.toFloat(),{draft=draft.copy(rate=it.toInt())},1f..100f,onValueChangeFinished={if((!autoSave || raw || mic) && (if(raw || mic)available else allReady))play(draft)})
                     }
                 }
             }
@@ -1959,7 +2107,7 @@ private fun LookSheet(title:String,options:List<Look>,clock:LongState,state:andr
                     var confirm by remember{mutableStateOf(false)}
                     TextButton({if(confirm)remove() else confirm=true}){Text(if(confirm)"Confirmar eliminación" else "Eliminar copia")}
                 }
-                if(draft.colors.isEmpty() && raw)item{Box(Modifier.fillMaxWidth().height(32.dp),contentAlignment=Alignment.Center){Text("Paleta fija",style=MaterialTheme.typography.labelMedium)}}
+                if(draft.colors.isEmpty() && raw && options[selected].colors.isEmpty())item{Box(Modifier.fillMaxWidth().height(32.dp),contentAlignment=Alignment.Center){Text("Paleta fija",style=MaterialTheme.typography.labelMedium)}}
                 if(draft.mode !in 95..98 && draft.mode !in 43..90 && draft.colors.isNotEmpty() && !(raw && nativeId!=null))item{
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly){
                         listOf(0,15,30,60,90,120,135,150).forEach{code->
@@ -1980,7 +2128,10 @@ private fun LookSheet(title:String,options:List<Look>,clock:LongState,state:andr
                 }
                 items(options.size,key={ "option:"+it+":"+options[it].mode }){i->
                     val l=options[i]
-                    Surface({feedback.performHapticFeedback(HapticFeedbackType.TextHandleMove);selected=i;draft=l;if(available || allReady)play(l)},shape=RoundedCornerShape(18.dp),color=if(draft==l)MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant){
+                    val picked=draft==l
+                    val bg by animateColorAsState(if(picked)MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant,label="Variante")
+                    val lift by androidx.compose.animation.core.animateFloatAsState(if(picked)1f else .98f,spring(.66f,410f),label="Selección")
+                    Surface({feedback.performHapticFeedback(HapticFeedbackType.TextHandleMove);selected=i;draft=l;if((available || allReady) && (settled || !autoSave))play(l)},Modifier.graphicsLayer{scaleX=lift;scaleY=lift},shape=RoundedCornerShape(18.dp),color=bg){
                         Row(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=7.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
                             LookRibbon(l,clock,Modifier.size(80.dp,42.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xff111e31)))
                             Column(Modifier.weight(1f)){
@@ -2005,7 +2156,7 @@ private fun LookSheet(title:String,options:List<Look>,clock:LongState,state:andr
                                 }
                                 if(subtitle!=null)Text(subtitle,style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            if(draft==l)Icon(Icons.Rounded.Check,"Seleccionada")
+                            if(picked)Icon(Icons.Rounded.Check,"Seleccionada") else if(l.mode in 101..180)Icon(Icons.Rounded.Lightbulb,"Sin móvil",Modifier.size(18.dp))
                         }
                     }
                 }

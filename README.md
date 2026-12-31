@@ -2,7 +2,7 @@
 
 **Tres tiras de 200 LED. Un recorrido de 600 luces.** Una app Android independiente para montar un árbol con controladores Hello Fairy de dos generaciones, pintar cada LED y diseñar efectos que atraviesan las uniones.
 
-[**Descargar el APK firmado**](https://github.com/SuperHector00/FairyExpand/releases/latest/download/FairyExpand-0.17.0-public.apk) · [Versiones](https://github.com/SuperHector00/FairyExpand/releases) · [Reportar un problema](https://github.com/SuperHector00/FairyExpand/issues)
+[**Descargar el APK firmado**](https://github.com/SuperHector00/FairyExpand/releases/latest/download/FairyExpand-0.21.0-public.apk) · [Versiones](https://github.com/SuperHector00/FairyExpand/releases) · [Reportar un problema](https://github.com/SuperHector00/FairyExpand/issues)
 
 ![Ejemplos de las paletas y recorridos de Fairy Expand](docs/modos.svg)
 
@@ -11,7 +11,7 @@
 Para copiar un montaje, usa **Luces → Exportar**, pasa el JSON por privado y elige **Luces → Importar** en el otro teléfono. Contiene direcciones Bluetooth, mapa y ajustes. Evita publicarlo. Cierra la app en el teléfono anterior para liberar las conexiones. [Guía de transferencia y calibración](docs/guia.md)
 
 <p align="center">
-  <img src="docs/inicio.png" alt="Espirales y auroras" width="31%">
+  <img src="docs/inicio.png" alt="Banderas, Clásicos y Espirales" width="31%">
   <img src="docs/espacio.png" alt="Efectos espaciales" width="31%">
   <img src="docs/ruleta.png" alt="Ruleta para seis jugadores" width="31%">
 </p>
@@ -27,13 +27,25 @@ Para copiar un montaje, usa **Luces → Exportar**, pasa el JSON por privado y e
 
 ## Qué probar primero
 
-<img src="docs/sin-movil.png" alt="Escenas de los controladores" width="36%">
+<p align="center">
+  <img src="docs/ondas.png" alt="Auroras, lluvia y seda viva" width="36%">
+</p>
 
-**Sin móvil** agrupa ocho escenas del controlador. Pulsa ▶ y espera la lectura antes de salir. La lectura identifica la escena, sin medir la luz emitida. No se requiere una conexión permanente para enviar estas escenas.
+**Efectos → Banderas** ofrece 13 paletas. Elige un país y deja las franjas fijas o guarda el movimiento en los tres controladores. Se representan los colores, sin escudos ni emblemas.
 
-**Movimiento por tira** ofrece seis patrones DIY con movimiento local según el [protocolo de las guirnaldas](https://github.com/nzrutman/hello_fairy_ble/blob/main/PROTOCOL_STRING.md#single-row-diy-patterns). Se reemplaza el último dibujo. La compatibilidad depende del controlador. Cada ciclo recorre 200 LED y puede perder fase respecto a las otras tiras. Pendiente de verificación visual.
+**Efectos → Clásicos** reúne las 80 escenas del controlador. La bombilla identifica las escenas que se reproducen sin móvil. Elige una tarjeta y espera la respuesta antes de cerrar la app. El botón **Recuperar escena nativa** reenvía la última escena que las tres tiras confirmaron. Si la versión con colores ajustados se ve extraña, prueba **Solo escena** para omitir la segunda escritura de la paleta.
 
-**En vivo** incluye diez ondas con fondo iluminado. La espiral inicial baja desde la punta y vuelve. Estas animaciones de 600 LED necesitan la app abierta porque las calcula el teléfono.
+**Efectos** reúne las tarjetas habituales. Toca una tarjeta para explorar sin cambiar las luces. El botón de reproducción aplica el efecto. Si activas **Luces → Guardar al reproducir**, al reproducir un efecto compatible la app envía su versión de ocho pasos a las tres tiras. El ajuste se recuerda. Espera la lectura de las tres antes de salir. Se sustituye el dibujo DIY. Desactiva el interruptor para recuperar el movimiento completo en directo.
+
+**Luces → Horario diario** permite consultar y programar encendido y apagado en las tres tiras. Las horas iniciales son 17:00 y 00:00. El botón Leer consulta cuántas coinciden con esas horas. Programar sincroniza el reloj y solicita repetición diaria. No se activa al instalar. El controlador debe permanecer alimentado y admitir temporizadores compatibles. Programar usa las posiciones 2 y 3 del primer banco y sustituye sus horas inactivas. Si detecta horarios activos ajenos en ese banco, se detiene. El segundo banco no se consulta. Comprueba el resultado tras el envío y vuelve a leer después de un corte de corriente. La ejecución a la hora prevista queda pendiente de validación física.
+
+El teléfono calcula ocho imágenes de todo el recorrido, omite los puentes configurados y envía a cada controlador solo su tramo orientado. Cada tira repite su parte por separado. El movimiento avanza a saltos, los pulsos se aproximan variando la cantidad de LED encendidos y puede haber desfase. Para tener todos los pasos y un reloj común, desactiva el guardado automático. [Pruebas y límites](docs/autonomia.md).
+
+**Conexión.** Las escenas con paleta empiezan con el brillo seleccionado. Si se interrumpe una conexión al enviar una escena, se intenta una vez más. Si falta una respuesta de posición, revisa el orden en Luces.
+
+**Luces → Ajustes avanzados → Verificar 80 escenas** desconecta Bluetooth entre escenas. La app lee el estado antes de soltar las conexiones. No necesita usar la cámara. La prueba puede producir destellos, limita el brillo al 37 % y termina al salir de la aplicación.
+
+**Efectos** incluye diez ondas con fondo iluminado. La espiral inicial baja desde la punta y vuelve. Estas animaciones de 600 LED necesitan la app abierta porque las calcula el teléfono.
 
 **Audio** ofrece diez villancicos en dos timbres, con un tempo más alegre en Serie clásica. También puedes repetir el audio de un archivo local desde el selector de Android.
 
@@ -108,9 +120,11 @@ Los efectos calculados en el teléfono requieren mantener la app abierta. Los ef
 
 ## Resultados y límites
 
+[Prueba con desconexión entre escenas](docs/autonomia.md)
+
 - En el montaje de desarrollo observamos con cámara el paso de la luz entre los tres tramos. Con las tiras enrolladas no fue posible verificar visualmente cada LED de las uniones.
 - **Similitud de color estimada por el creador del montaje: alrededor del 98 %** en los tonos que mejor coincidían. Es una apreciación visual subjetiva. No se midió con colorímetro y no se garantiza para todas las escenas, brillos o tiras.
-- Los tres controladores devolvieron los 80 identificadores esperados en el barrido de desarrollo. Eso confirma la lectura del modo. No garantiza que los 240 resultados visuales sean idénticos.
+- En una prueba anterior con la conexión abierta, los tres controladores devolvieron los 80 identificadores esperados. Eso confirma la lectura del modo. No garantiza que los 240 resultados visuales sean idénticos.
 - Se probaron por software los seis órdenes y las ocho combinaciones de dirección posibles, además de 1.104 vistas del pino. La configuración manual de direcciones es nueva en esta edición pública y aún requiere validación física independiente.
 
 ## Compilar

@@ -13,8 +13,8 @@ android {
         applicationId = "io.github.superhector00.fairyexpand"
         minSdk = 31
         targetSdk = 36
-        versionCode = 39
-        versionName = "0.17.0-public"
+        versionCode = 44
+        versionName = "0.21.0-public"
     }
 
     buildTypes {

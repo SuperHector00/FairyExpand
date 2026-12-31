@@ -1,14 +1,24 @@
-# Fairy Expand 0.17
+# Fairy Expand 0.21.0
 
-**Sin móvil** agrupa ocho escenas del controlador. Pulsa ▶ y espera la lectura antes de salir. La lectura identifica la escena, sin medir la luz emitida. No se requiere una conexión permanente para enviar estas escenas.
+**Efectos → Clásicos** reúne las 80 escenas del controlador. La bombilla identifica las escenas que se reproducen sin móvil. Elige una tarjeta y espera la respuesta antes de cerrar la app. El botón **Recuperar escena nativa** reenvía la última escena que las tres tiras confirmaron. Si la versión con colores ajustados se ve extraña, prueba **Solo escena** para omitir la segunda escritura de la paleta.
 
-**Movimiento por tira** ofrece seis patrones DIY con movimiento local según el [protocolo de las guirnaldas](https://github.com/nzrutman/hello_fairy_ble/blob/main/PROTOCOL_STRING.md#single-row-diy-patterns). Se reemplaza el último dibujo. La compatibilidad depende del controlador. Cada ciclo recorre 200 LED y puede perder fase respecto a las otras tiras. Pendiente de verificación visual.
+**Efectos** reúne las tarjetas habituales. Toca una tarjeta para explorar sin cambiar las luces. El botón de reproducción aplica el efecto. Si activas **Luces → Guardar al reproducir**, al reproducir un efecto compatible la app envía su versión de ocho pasos a las tres tiras. El ajuste se recuerda. Espera la lectura de las tres antes de salir. Se sustituye el dibujo DIY. Desactiva el interruptor para recuperar el movimiento completo en directo.
 
-**En vivo** incluye diez ondas con fondo iluminado. La espiral inicial baja desde la punta y vuelve. Estas animaciones de 600 LED necesitan la app abierta porque las calcula el teléfono.
+**Luces → Horario diario** permite consultar y programar encendido y apagado en las tres tiras. Las horas iniciales son 17:00 y 00:00. El botón Leer consulta cuántas coinciden con esas horas. Programar sincroniza el reloj y solicita repetición diaria. No se activa al instalar. El controlador debe permanecer alimentado y admitir temporizadores compatibles. Programar usa las posiciones 2 y 3 del primer banco y sustituye sus horas inactivas. Si detecta horarios activos ajenos en ese banco, se detiene. El segundo banco no se consulta. Comprueba el resultado tras el envío y vuelve a leer después de un corte de corriente. La ejecución a la hora prevista queda pendiente de validación física.
+
+El teléfono calcula ocho imágenes de todo el recorrido, omite los puentes configurados y envía a cada controlador solo su tramo orientado. Cada tira repite su parte por separado. El movimiento avanza a saltos, los pulsos se aproximan variando la cantidad de LED encendidos y puede haber desfase. Para tener todos los pasos y un reloj común, desactiva el guardado automático. [Pruebas y límites](autonomia.md).
+
+**Efectos → Banderas** permite elegir entre 13 paletas, dejar franjas fijas o guardar el movimiento. Para corregir un desfase estable, usa **Luces → Ajustes avanzados → Desfase sin móvil** y pulsa **Reenviar con ajustes**.
+
+**Conexión.** Las escenas con paleta empiezan con el brillo seleccionado. Si se interrumpe una conexión al enviar una escena, se intenta una vez más. Si falta una respuesta de posición, revisa el orden en Luces.
+
+**Luces → Ajustes avanzados → Verificar 80 escenas** desconecta Bluetooth entre escenas. La app lee el estado antes de soltar las conexiones. No necesita usar la cámara. La prueba puede producir destellos, limita el brillo al 37 % y termina al salir de la aplicación.
+
+**Efectos** incluye diez ondas con fondo iluminado. La espiral inicial baja desde la punta y vuelve. Estas animaciones de 600 LED necesitan la app abierta porque las calcula el teléfono.
 
 **Audio** ofrece diez villancicos en dos timbres, con un tempo más alegre en Serie clásica. También puedes repetir el audio de un archivo local desde el selector de Android.
 
-En Escenas → En vivo, abre Espirales. La primera baja desde la punta y después regresa. Auroras y Seda viva mantienen el fondo encendido. Para cambiar el ritmo o la distribución de colores, entra en Editar.
+En Escenas → Efectos, abre Espirales. La primera baja desde la punta y después regresa. Auroras y Seda viva mantienen el fondo encendido. Para cambiar el ritmo o la distribución de colores, entra en Editar.
 
 **Espacio** recorre las caras del pino según el mapa de LED. Sin mediciones usa la hélice estimada. Para identificar un lado, pulsa Ruleta y Mostrar el frente. El participante 1 se coloca ahí y los demás se reparten por igual hacia la derecha mirando al árbol. Detener libera el control del juego y permite cambiar la cantidad de personas o el sonido. El resultado selecciona un sector al azar, sin detectar personas. Los pitidos se programan cuando el teléfono termina de enviar cada cambio de sector. Las tiras pueden presentar retraso.
 
