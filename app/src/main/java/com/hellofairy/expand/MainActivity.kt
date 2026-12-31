@@ -186,7 +186,7 @@ class MainActivity : ComponentActivity() {
                             flow?.adjust(limit,rate,color)
                             return@toggle
                         }
-                        if(circuit && mode==effect && live?.matches(lights,limit)==true){
+                        if(mode<200 && circuit && mode==effect && live?.matches(lights,limit)==true){
                             live?.adjust(rate,color)
                             return@toggle
                         }
@@ -198,7 +198,7 @@ class MainActivity : ComponentActivity() {
                             configuring=true
                             statusText="Flujo por tramos · $limit % · mantén abierta la app"
                             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                            if(mode in 5..19 || mode in 29..38 || mode in 42..90 || mode in 95..99){
+                            if(mode in 5..19 || mode in 29..38 || mode in 42..90 || mode in 95..99 || mode in 200..212){
                                 effect=mode
                                 circuit=true
                                 live=LivePaint(this,lights.toList(),limit){msg->endPaint();statusText=msg}
@@ -661,6 +661,12 @@ private fun FairyScreen(
     LaunchedEffect(target){prefs.edit().putString("active",target).apply()}
     var scene by remember { mutableIntStateOf(prefs.getInt("scene",1).coerceIn(1,80)) }
     var level by remember { mutableIntStateOf(prefs.getInt("level",1)) }
+    var space by remember{mutableIntStateOf(-1)}
+    if(space>=0)SpacePanel(space,activeMode,lights.size==3 && (playing || ready),route,{m->
+
+        target="Todas"
+        toggle(m,if(m==210)minOf(level,32) else level,prefs.getInt("spaceSpeed",72),0)
+    },{space=-1})
     fun guide(mode:Int){target="Todas";toggle(mode,level,35,0)}
     var trim by remember { mutableIntStateOf(prefs.getInt("trim",0)) }
     var saturation by remember { mutableIntStateOf(prefs.getInt("lastSat",35)) }
@@ -687,7 +693,8 @@ private fun FairyScreen(
     val sheetList=androidx.compose.foundation.lazy.rememberLazyListState()
     val sheetOpen by remember{derivedStateOf{panel.isNotEmpty()}}
     val lifecycle=androidx.activity.compose.LocalActivity.current as MainActivity
-    LaunchedEffect(page,lifecycle,sheetOpen){
+    LaunchedEffect(page,lifecycle,sheetOpen,space){
+        if(space>=0)return@LaunchedEffect
         if(page==0 || sheetOpen)lifecycle.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED){
             val list=if(sheetOpen)sheetList else sceneScroll
             val timer=if(sheetOpen)sheetClock else clock
@@ -848,6 +855,7 @@ private fun FairyScreen(
             }
         }
     },actions={
+        if(SoundState.playing>=0)TextButton({space=3}){Text("♫")}
         if((configuring && !playing) || pending!=null || scanning)CircularProgressIndicator(Modifier.size(18.dp),strokeWidth=2.dp)
 
         if(playing)IconButton({toggle(-1,1,1,0)}){Icon(Icons.Rounded.Stop,"Detener efecto",tint=MaterialTheme.colorScheme.primary)}
@@ -887,6 +895,13 @@ private fun FairyScreen(
                 Text(if(paused)"Continuar" else "Pausa")
             }
         }
+        if(page==0 && section==0)item{
+            LazyRow(horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                items(4){i->FilledTonalButton({space=i},contentPadding=PaddingValues(horizontal=10.dp)){Text(listOf("Espacio","Ruleta","Mapa","Audio")[i])}}
+            }
+        }
+        if(page==3)item{FilledTonalButton({space=2},Modifier.fillMaxWidth()){Text("Calibrar el árbol")}}
+        if(page==3)item{Transfer(route,ready)}
         if(page==0 && section==0){
             val bands=circuitPalette(null).toList()
             val sky=listOf(90,105,120,135,150,135,105,75)
@@ -895,6 +910,34 @@ private fun FairyScreen(
             val ice=listOf(255,105,120,255,110,120,255,100)
             val pearl=List(8){255}
             val choices=listOf(
+                "Espirales" to listOf(
+                    Look("Arcoíris progresivo",43,90,bands),
+                    Look("Arcoíris de regreso",46,88,bands),
+                    Look("Aurora de jade",45,85,listOf(56,73,90,108,127,112,89,68)),
+                    Look("Doble arcoíris",55,97,listOf(0,35,85,135,0,35,85,135)),
+                    Look("Arcoíris pulsante",79,97,bands),
+                    Look("Cometa multicolor",51,93,bands),
+                    Look("Bruma de luna",52,72,listOf(120,108,95,255,100,110,125,140)),
+                    Look("Seda de coral",52,83,listOf(170,0,8,18,30,18,8,0)),
+                    Look("Boreal",51,65,listOf(75,85,90,105,115,130,140,150)),
+                    Look("Aurora ascendente",43,90,sky),
+                    Look("Lluvia de seda",44,92,bands),
+                    Look("Fuego acelerado",55,98,fire),
+                    Look("Marea de regreso",45,85,sky),
+                    Look("Pétalos al centro",47,86,listOf(140,150,160,170,0,170,160,140)),
+                    Look("Supernova",61,96,bands),
+                    Look("Cometa polar",51,95,listOf(120,110,105,255,105,110,115,120)),
+                    Look("Cascada de neón",54,96,bands),
+                    Look("Latido carmesí",79,94,fire),
+                    Look("Tres pulsos",89,100,sky),
+                    Look("Atardecer lento",70,88,fire),
+                    Look("Despegue",63,100,bands)),
+                "Auroras" to listOf(
+                    Look("Arcoíris ondulante",29,92,bands),
+                    Look("Cortinas de jade",29,84,listOf(60,68,80,105,122,98,87,75),points=4),
+                    Look("Cielo de Islandia",99,72,sky,points=7),
+                    Look("Crepúsculo",29,81,listOf(120,136,150,163,0,12,22,10),points=5),
+                    Look("Velo boreal",99,82,listOf(115,110,90,70,92,110,125,146),points=6)),
                 "Lluvia" to listOf(
                     Look("Gotas al cielo",95,83,ice,points=5),
                     Look("Llovizna azul",96,72,ice,points=7),
@@ -924,23 +967,6 @@ private fun FairyScreen(
                     Look("Órbita de cobre",99,87,fire,points=5),
                     Look("Trenza polar",99,80,ice,points=4),
                     Look("Jardín de jade",29,82,listOf(45,60,75,90,100,80,67,55))),
-                "Espirales de color" to listOf(
-                    Look("Arcoíris de seda",29,90,bands),
-                    Look("Bruma de luna",52,72,listOf(120,108,95,255,100,110,125,140)),
-                    Look("Seda de coral",52,83,listOf(170,0,8,18,30,18,8,0)),
-                    Look("Boreal",51,65,listOf(75,85,90,105,115,130,140,150)),
-                    Look("Aurora ascendente",43,90,sky),
-                    Look("Lluvia de seda",44,92,bands),
-                    Look("Fuego acelerado",55,98,fire),
-                    Look("Marea de regreso",45,85,sky),
-                    Look("Pétalos al centro",47,86,listOf(140,150,160,170,0,170,160,140)),
-                    Look("Supernova",61,96,bands),
-                    Look("Cometa polar",51,95,listOf(120,110,105,255,105,110,115,120)),
-                    Look("Cascada de neón",54,96,bands),
-                    Look("Latido carmesí",79,94,fire),
-                    Look("Tres pulsos",89,100,sky),
-                    Look("Atardecer lento",70,88,fire),
-                    Look("Despegue",63,100,bands)),
                 "Espiral clásica" to listOf(Look("Llenar y vaciar",8,75,listOf(90)),Look("Paseo",8,12,listOf(20)),Look("Amanecer",8,52,listOf(15)),Look("Rápida",8,86,listOf(150)),Look("Turbo",8,100,listOf(120))),
                 "Arcoíris" to listOf(Look("Giro de seda",19,64,bands),Look("Seda lenta",19,12,bands),Look("Seda veloz",19,98,bands),Look("Seda inversa",30,76,bands),Look("Ida y vuelta",31,82,bands),Look("Espejo",32,68,bands),Look("Tres vueltas",33,77,bands),original(19),original(1),Look("Doble hélice",19,70,listOf(0,45,90,135,0,45,90,135)),Look("Vuelta polar",19,56,listOf(90,105,120,135,150,120,105,90)),Look("Cielo de fuego",19,68,listOf(0,15,30,15,0,165,150,165)),Look("Ciclo cromático",25,45,listOf(0)),Look("Degradado lento",14,25,bands),Look("Degradado rápido",15,72,bands),Look("Sentido inverso",16,55,bands),Look("Regreso suave",17,30,bands),Look("Aurora",14,20,sky),Look("Atardecer",15,65,fire),Look("Neón",17,82,listOf(150,120,90,60,90,120,150,135))),
                 "Destellos" to listOf(stars("Noche azul",120,255,99,5,62),stars("Azul profundo",115,93,105,8,84),stars("Azul entre estrellas",120,110,130,6,72,true),stars("Nieve lenta",112,255,102,2,18),stars("Diamantes",122,255,94,8,96),stars("Cielo violeta",132,155,118,7,65),stars("Esmeraldas",64,89,76,6,55),stars("Oro y cobre",9,29,19,5,46),stars("Luciérnagas doradas",14,25,10,3,35,true),stars("Rosa eléctrico",151,255,166,6,79),stars("Confeti polar",115,150,86,8,70)),
@@ -1360,7 +1386,9 @@ private fun Drawing(hue:Int,level:Int,ready:Boolean,send:(String,IntArray)->Unit
     fun pick(c:Int){special=if(c>=180)c else -1;if(c<180)select(2*c);rotate=false;feedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)}
     val path=remember(gap2,gap3){Path600(gap2,gap3)}
     val display=if(guiding)remember(path,base,turns,left){guideFrame(path,base,turns,left)} else pixels
-    val points=remember(grid,angle,base,left,turns,path){if(grid)gridBulbs().filter{it.id in path.ids} else projectMounted(angle,base,turns,left,path)}
+    TreeMapState.setup(prefs,route)
+    val mounted=remember(path,base,left,turns,TreeMapState.revision,route,guiding){layoutTree(path,base,turns,left,if(guiding)emptyMap() else TreeMapState.points(prefs))}
+    val points=remember(grid,angle,mounted){if(grid)gridBulbs().filter{it.id in path.ids} else mounted.map{it.bulb(angle)}.sortedBy{it.z}}
     val projected by rememberUpdatedState(points)
     val swatches=remember{listOf(0,15,30,60,76,90,105,120,137,150,165,255)+List(36){it*5}.filterNot{it in listOf(0,15,30,60,90,105,120,150,165)}}
     Column(Modifier.fillMaxSize().padding(horizontal=12.dp,vertical=4.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){
@@ -1774,6 +1802,22 @@ private fun LookSheet(title:String,options:List<Look>,clock:LongState,state:andr
                     slot=0;name="";editing=true
                 },Modifier.fillMaxWidth()){Text("Crear espiral con estos colores")}
             }
+            if(!editing && (draft.mode in 43..90 || draft.mode==8))item{
+                val code=if(draft.mode==8)0 else draft.mode-43
+                val style=code/2%6
+                val here=if(style in 2..3)style-2 else code%2
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                    val labels=if(style in 2..3)listOf("Hacia el centro","Hacia fuera") else listOf("Desde la base","Desde la punta")
+                    labels.forEachIndexed{i,label->
+                        FilterChip(here==i,{
+                            val m=if(style in 2..3)43+code/12*12+4+i*2 else 43+code-code%2+i
+                            draft=draft.copy(mode=m,colors=List(8){draft.colors[it%draft.colors.size]})
+                            if(allReady)play(draft)
+                        },{Text(label)},Modifier.weight(1f))
+                    }
+                }
+                Text(when(style){0->"Se enciende y se apaga en el mismo sentido";1->"Se enciende y vuelve por el mismo camino";2,3->"Dos frentes de luz";4->"Una estela de ida y vuelta";else->"Tres ondas de ida y vuelta"},style=MaterialTheme.typography.bodySmall)
+            }
             if(editing && draft.mode in 43..90)item{
                 val k=draft.mode-43
                 fun choose(v:Int){
@@ -1888,7 +1932,7 @@ private fun LookSheet(title:String,options:List<Look>,clock:LongState,state:andr
                             Column(Modifier.weight(1f)){
                                 Text(l.title,fontWeight=FontWeight.Medium)
                                 val subtitle=when(l.mode){
-                                    in 43..90->if(l.mode%2==1)"Desde la base" else "Desde la punta"
+                                    in 43..90->if((l.mode-43)/2%6==2)"Hacia el centro" else if((l.mode-43)/2%6==3)"Hacia fuera" else if(l.mode%2==1)"Desde la base" else "Desde la punta"
                                     39->"Blanco neutro · suave"
                                     40->"Blanco frío · centelleo"
                                     41->"Blanco lunar · respiración"

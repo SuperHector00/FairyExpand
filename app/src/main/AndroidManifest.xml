@@ -9,11 +9,17 @@
         android:usesPermissionFlags="neverForLocation" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
 
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <application android:icon="@mipmap/fairy"
         android:allowBackup="false"
         android:label="Fairy Expand"
         android:supportsRtl="true"
         android:theme="@style/FairyTheme">
+        <service android:name=".Carols" android:foregroundServiceType="mediaPlayback" android:exported="false" />
         <activity
             android:name=".MainActivity"
             android:exported="true">

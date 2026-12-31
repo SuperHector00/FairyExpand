@@ -13,8 +13,17 @@ android {
         applicationId = "io.github.superhector00.fairyexpand"
         minSdk = 31
         targetSdk = 36
-        versionCode = 36
-        versionName = "0.15.0-public"
+        versionCode = 38
+        versionName = "0.16.0-public"
+    }
+
+    buildTypes {
+        getByName("release") {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "keep.pro")
+
+        }
     }
 
     buildFeatures {

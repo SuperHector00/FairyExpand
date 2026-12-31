@@ -28,7 +28,7 @@ internal class LivePaint(private val activity:MainActivity,private val nodes:Lis
     private var closed=false
     private var waiting=false
     private var generation=0
-    private var batch=0
+    private val timeout=Runnable{if(!closed && busy.isNotEmpty())close("Error de respuesta al pintar")}
     private var settled=false
     private val path=Path600(prefs.getInt("gap2",0),prefs.getInt("gap3",0))
     private var mix=colorMap(emptyList())
@@ -37,7 +37,7 @@ internal class LivePaint(private val activity:MainActivity,private val nodes:Lis
     private val profile=prefs.all.filterKeys{k->k=="trim" || k=="match" || k.startsWith("reverse") || k.startsWith("gap") || k in listOf("wraps","baseFirst","leftHand")}
     fun matches(lights:List<LightNode>,brightness:Int)= !closed && profile==prefs.all.filterKeys{k->k=="trim" || k=="match" || k.startsWith("reverse") || k.startsWith("gap") || k in listOf("wraps","baseFirst","leftHand")} && level==brightness && lights.map{it.address}==nodes.map{it.address}
     fun close(reason:String=""){
-        if(!closed && reason.isNotEmpty() && circuitRate>0 && failures<2){
+        if(!closed && mode!=210 && reason.isNotEmpty() && circuitRate>0 && failures<2){
             failures++;stable=0;main.removeCallbacksAndMessages(null)
             val old=links.toList()
             links.clear();busy.clear();pens.clear();subscribed.clear();init.clear();states.clear()
@@ -49,6 +49,8 @@ internal class LivePaint(private val activity:MainActivity,private val nodes:Lis
         }
 
         if(closed)return
+        tone?.release();tone=null
+        if(mode==210)TreeMapState.cancel()
         closed=true
         main.removeCallbacksAndMessages(null)
         links.forEach{runCatching{it.disconnect();it.close()}}
@@ -73,7 +75,17 @@ internal class LivePaint(private val activity:MainActivity,private val nodes:Lis
     private var colors=circuitPalette(null)
     private val baseFirst=prefs.getBoolean("baseFirst",true)
     private val filling get()=mode==8 || mode in 43..90
+    private val spots by lazy {layoutTree(path,baseFirst,prefs.getInt("wraps",16),prefs.getBoolean("leftHand",false),TreeMapState.points(prefs))}
+    private val players=prefs.getInt("players",6).coerceIn(2,12)
+    private var chosen=0
+    private var tone:android.media.ToneGenerator?=null
+    private val spatialFrame=IntArray(600)
     private fun nextFrame():IntArray = when(mode){
+        in 200..212->spatialFrame.also{out->
+            out.fill(254)
+            if(mode==212)out[prefs.getInt("locate",0)]=0
+            else for(p in spots)out[p.id]=spaceColor(mode,phase,p,players,chosen)
+        }
         in 43..90->{
             loadPalette()
             IntArray(600){254}.also{out->path.ids.forEachIndexed{i,id->out[id]=spiralPixel(mode,phase,path.ids.size,i,baseFirst,colors,mix)}}
@@ -108,6 +120,14 @@ internal class LivePaint(private val activity:MainActivity,private val nodes:Lis
     fun changeSpeed(rate:Int){if(circuitRate>0)circuitRate=rate.coerceIn(1,100)}
     fun startCircuit(rate:Int,effect:Int,hue:Int){
         mode=effect
+        if(mode>=200){
+            TreeMapState.step=-1
+            if(mode==209){
+                chosen=kotlin.random.Random.nextInt(players)
+                TreeMapState.winner=chosen
+                if(prefs.getBoolean("click",false))tone=runCatching{android.media.ToneGenerator(android.media.AudioManager.STREAM_MUSIC,32)}.getOrNull()
+            }
+        }
         ink=hue/2
         circuitRate=rate.coerceIn(1,100)
         desired=nextFrame()
@@ -180,6 +200,7 @@ internal class LivePaint(private val activity:MainActivity,private val nodes:Lis
                 if(g !in links)return@dispatch
                 if(status!=0)return@dispatch close("Error al pintar · $status")
                 if(busy.remove(g) && busy.isEmpty()){
+                    main.removeCallbacks(timeout)
                     waiting=true
                     main.postDelayed({waiting=false;pump()},waitMs)
                 }
@@ -247,6 +268,36 @@ internal class LivePaint(private val activity:MainActivity,private val nodes:Lis
         if(frames.isEmpty()){
             if(circuitRate>0){
                 if(++stable>=30)failures=0
+                if(mode>=200){
+                    val old=TreeMapState.step
+                    TreeMapState.step=phase
+                    if(mode==209){
+                        if(phase==48){tone?.startTone(android.media.ToneGenerator.TONE_PROP_ACK,280);return}
+                        if(old<0 || sector(old,48,players)!=sector(phase,48,players))tone?.startTone(android.media.ToneGenerator.TONE_PROP_BEEP,45)
+                    }
+                    if(mode>=211)return
+                    waiting=true
+                    val delay=when(mode){210->440L;209->35L+phase*phase/17;else->(300-3*circuitRate).coerceAtLeast(20).toLong()}
+                    main.postDelayed({
+                        if(!closed){
+                            if(mode==210){
+                                if(!runCatching{TreeMapState.capture(prefs,phase)}.getOrDefault(false)){
+                                    TreeMapState.result="Lectura interrumpida";close("Error de cámara");return@postDelayed
+                                }
+                                if(phase==23){
+                                    desired=IntArray(600){254}
+                                    circuitRate=0
+                                    waiting=false;pump()
+                                    return@postDelayed
+                                }
+                            }
+                            phase=if(mode==209 || mode==210)phase+1 else (phase+1)%60
+                            desired=nextFrame()
+                            waiting=false;pump()
+                        }
+                    },delay)
+                    return
+                }
                 if(mode==42){sentPhase.intValue=0;return}
                 val rate=if(mode in 43..90)spiralRate(mode,phase,path.ids.size,circuitRate) else circuitRate
                 val paced=mode in 34..36 || mode==18 || mode==6 || mode==7
@@ -272,6 +323,7 @@ internal class LivePaint(private val activity:MainActivity,private val nodes:Lis
                 },pause)
                 return
             }
+            if(mode==210){close("Lectura finalizada");return}
             if(!settled){settled=true;android.util.Log.i("FairyBrush","Trazo enviado")}
             return
         }
@@ -279,8 +331,8 @@ internal class LivePaint(private val activity:MainActivity,private val nodes:Lis
             heartbeat=SystemClock.uptimeMillis()
             for(i in 0..2)if(i !in frames)frames[i]=frame(1)
         }
-        val seq=++batch
-        main.postDelayed({if(seq==batch && busy.isNotEmpty())close("Error de respuesta al pintar")},3000)
+        main.removeCallbacks(timeout)
+        main.postDelayed(timeout,3000)
         frames.forEach{(i,b)->
             val g=links[i]
             val c=pens.getValue(g)

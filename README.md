@@ -2,9 +2,28 @@
 
 **Tres tiras de 200 LED. Un recorrido de 600 luces.** Una app Android independiente para montar un árbol con controladores Hello Fairy de dos generaciones, pintar cada LED y diseñar efectos que atraviesan las uniones.
 
-[**Descargar el APK firmado**](https://github.com/SuperHector00/FairyExpand/releases/latest/download/FairyExpand-0.15.0-public.apk) · [Versiones](https://github.com/SuperHector00/FairyExpand/releases) · [Reportar un problema](https://github.com/SuperHector00/FairyExpand/issues)
+[**Descargar el APK firmado**](https://github.com/SuperHector00/FairyExpand/releases/latest/download/FairyExpand-0.16.0-public.apk) · [Versiones](https://github.com/SuperHector00/FairyExpand/releases) · [Reportar un problema](https://github.com/SuperHector00/FairyExpand/issues)
 
 ![Ejemplos de las paletas y recorridos de Fairy Expand](docs/modos.svg)
+
+## Un árbol, varios teléfonos
+
+Para copiar un montaje, usa **Luces → Exportar**, pasa el JSON por privado y elige **Luces → Importar** en el otro teléfono. Contiene direcciones Bluetooth, mapa y ajustes. Evita publicarlo. Cierra la app en el teléfono anterior para liberar las conexiones. [Guía de transferencia y calibración](docs/guia.md)
+
+<p align="center">
+  <img src="docs/inicio.png" alt="Espirales y auroras" width="31%">
+  <img src="docs/espacio.png" alt="Efectos espaciales" width="31%">
+  <img src="docs/ruleta.png" alt="Ruleta para seis jugadores" width="31%">
+</p>
+
+**Espacio** ofrece nueve efectos que usan el ángulo y la altura de los LED. **Ruleta** señala un sector aleatorio con sonido opcional. **Mapa** estima posiciones con la cámara del teléfono y admite ajustes por LED. La cámara es opcional. Se guardan coordenadas locales, sin conservar fotos. El lector se probó con patrones sintéticos. Falta verificar la precisión en montajes reales.
+
+<p align="center">
+  <img src="docs/mapa.png" alt="Ajuste de posición manual y escaneo" width="36%">
+  <img src="docs/audio.png" alt="Villancicos en el teléfono" width="36%">
+</p>
+
+**Audio** incluye siete melodías de [partituras históricas](app/src/main/assets/SONIDOS.md) con dos timbres y reproducción aleatoria en segundo plano. La notificación permite detenerlas. El modo Música de las luces funciona por separado.
 
 ## Qué probar primero
 
@@ -17,12 +36,12 @@
 | --- | ---: | --- |
 | Seda viva | 17 | **Corazón en movimiento** anima el tercio central sobre un fondo fijo. **Trenza de colores** mueve franjas vecinas en sentidos opuestos. |
 | Lluvia | 10 | **Gotas al cielo** sube desde la base. **Llovizna azul** desciende. Puedes cambiar la cantidad de gotas y los tonos. |
-| Espirales de color | 16 | **Bruma de luna** suaviza el giro en los extremos y reduce la densidad de LED encendidos en los bordes de la estela. |
+| Espirales | 21 | **Bruma de luna** suaviza el giro en los extremos y reduce la densidad de LED encendidos en los bordes de la estela. |
 | Espiral clásica | 5 | **Turbo** avanza hasta cinco LED por paso. |
 
 La lluvia sigue el cable en el sentido del montaje configurado. El resultado depende de cómo esté enrollado en el árbol. Las variantes de seda mantienen el fondo iluminado después de la carga inicial, excepto en los tramos omitidos.
 
-## Espirales de color
+## Espirales
 
 <p align="center">
   <img src="docs/espirales.png" alt="Selección de espirales listas para reproducir" width="31%">
@@ -30,7 +49,7 @@ La lluvia sigue el cable en el sentido del montaje configurado. El resultado dep
   <img src="docs/mezcla.png" alt="Ajuste del espacio de cada tono en el degradado" width="31%">
 </p>
 
-En Espirales de color, pulsa ▶ para empezar o abre la tarjeta y elige entre 16 variantes. En **Editar** puedes combinar dos orígenes, seis recorridos y cuatro ritmos. Prueba *Arcoíris de seda* para mantener todo el árbol iluminado, *Cometa polar* para una estela corta o *Fuego acelerado* para llenar el árbol cada vez más deprisa. Guarda una copia con tu nombre favorito.
+En Espirales, pulsa ▶ para empezar o abre la tarjeta y elige entre 21 variantes. En **Editar** puedes combinar dos orígenes, seis recorridos y cuatro ritmos. Prueba *Seda viva → Arcoíris de seda* para mantener todo el árbol iluminado, *Cometa polar* para una estela corta o *Fuego acelerado* para llenar el árbol cada vez más deprisa. Guarda una copia con tu nombre favorito.
 
 - **Crear espiral con estos colores** toma hasta ocho tonos de una escena con paleta disponible. La espiral genera su propia animación. En el editor, selecciona un tono y ajusta la proporción que ocupa.
 - **Música** cambia al motor de sonido de cada controlador. **Volver a…** reinicia el efecto anterior durante la misma sesión. No se solicita acceso al micrófono del teléfono.
@@ -90,7 +109,7 @@ Usa JDK 17, Gradle 8.11.1 y Android SDK 36 con Build Tools 36.0.0. Configura AND
 gradle :app:assembleDebug :app:lintDebug
 ```
 
-El APK de desarrollo queda en `app/build/outputs/apk/debug/`. Los programas de comprobación están en [tests](tests). El APK público usa el identificador `io.github.superhector00.fairyexpand` y puede coexistir con la edición personal.
+La compilación de publicación usa R8 y reducción de recursos. El APK de desarrollo queda en `app/build/outputs/apk/debug/`. Los programas de comprobación están en [tests](tests). El APK público usa el identificador `io.github.superhector00.fairyexpand` y puede coexistir con la edición personal.
 
 ## Créditos
 
